@@ -45,6 +45,37 @@ merge in order — a PR that reads a new attribute is blocked on the release
 *and* on the bump landing first, and neither CI nor GitHub can express that.
 Say so in the PR.
 
+## Bumping Home Assistant
+
+**`homeassistant` and `pytest-homeassistant` move together or not at all.**
+
+`pytest-homeassistant` is published from `home-assistant/core` itself and pins
+`homeassistant==` to the exact release it was cut from, so a bump to one and
+not the other cannot resolve:
+
+```sh
+grep -E '^(homeassistant|pytest-homeassistant)' requirements.txt
+```
+
+The `homeassistant` group in `.github/dependabot.yml` exists to keep them in
+one PR. If you ever see a Dependabot PR carrying only one of the two, it is
+unmergeable by construction — the group had nothing to pair it with because
+the matching release of the other half was not out yet. Wait for it rather
+than trying to force the single bump through.
+
+Two things a Home Assistant bump can break that no dependency pin expresses:
+
+- **Entity properties the release deprecates or renames.** `mypy` is what
+  catches these, because Home Assistant marks the old name `Final` on the
+  base class — the error reads `Cannot override final attribute`. 2026.11
+  renamed the climate entity's `temperature_unit`, `current_temperature` and
+  `target_temperature` to `native_*` this way.
+- **The floor in `hacs.json`.** Adopting a property a release introduced
+  raises the oldest Home Assistant this integration can run on, and nothing
+  fails in CI when it is left behind: the suite runs one version. Move
+  `hacs.json`, the README's Installation note, and the version named in
+  `tests/test_python_floor.py` in the same PR.
+
 ## Update the docs in the PR that changes the behaviour
 
 `README.md` is what users read to decide whether this integration does what

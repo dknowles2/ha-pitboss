@@ -6,7 +6,7 @@ import pytest
 from conftest import get_entity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.pitboss.binary_sensor import (
     ENTITY_DESCRIPTIONS,

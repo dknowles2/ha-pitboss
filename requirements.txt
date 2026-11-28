@@ -1,12 +1,18 @@
-aioesphomeapi==46.25.1
-aiousbwatcher==1.1.2
+# `pytest-homeassistant` pins `homeassistant==` exactly and is released in
+# lockstep with it, so the two lines below move together or not at all -- see
+# the homeassistant group in .github/dependabot.yml.
+#
+# The `[bluetooth]` extra supplies the libraries HA's bluetooth component
+# needs (habluetooth, bluetooth-adapters, aiousbwatcher, serialx, ...), which
+# this file used to pin by hand because pytest-homeassistant-custom-component
+# did not declare them. Don't re-add those pins: the extra fixes them at the
+# versions this HA release was tested against.
 colorlog==6.12.0
-homeassistant==2026.10.4
+homeassistant==2026.11.3
 mypy==2.4.1
 pip>=26.3
 pyserial-asyncio==0.6
 pyserial==3.5
 pytboss==2026.8.6
-pytest_homeassistant_custom_component==0.13.375
+pytest-homeassistant[bluetooth]==2026.11.3
 ruff==0.17.6
-serialx==1.15.1

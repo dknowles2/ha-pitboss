@@ -52,7 +52,7 @@ class GrillClimate(BaseEntity, ClimateEntity):
 
     @property
     def _accepted_setpoints(self) -> list[float]:
-        return self.coordinator.accepted_setpoints(self.temperature_unit)
+        return self.coordinator.accepted_setpoints(self.native_temperature_unit)
 
     @property
     def extra_state_attributes(self) -> dict[str, list[float]] | None:
@@ -67,7 +67,7 @@ class GrillClimate(BaseEntity, ClimateEntity):
 
     @property
     def target_temperature_step(self) -> float:
-        if self.temperature_unit == UnitOfTemperature.FAHRENHEIT:
+        if self.native_temperature_unit == UnitOfTemperature.FAHRENHEIT:
             return float(GRILL_FAHRENHEIT_STEP)
         else:
             return float(GRILL_CELSIUS_STEP)
@@ -87,8 +87,16 @@ class GrillClimate(BaseEntity, ClimateEntity):
     def max_temp(self) -> float:
         return max(self._accepted_setpoints)
 
+    # The three `native_` properties below are the unit the grill itself
+    # reports in and the readings in that unit; Home Assistant converts them
+    # to whatever the user's system displays. The state attributes keep their
+    # old names (`current_temperature`, `temperature`) -- only the entity-side
+    # properties were renamed, in 2026.11. `temperature_unit`,
+    # `current_temperature` and `target_temperature` are `Final` on
+    # ClimateEntity now and go away in 2027.11, so overriding them is a mypy
+    # error rather than a deprecation warning.
     @property
-    def temperature_unit(self) -> str:
+    def native_temperature_unit(self) -> str:
         # Absent defaults to Fahrenheit -- the same default pytboss snaps
         # setpoints with, so the unit shown and the unit commanded agree
         # even on a state built from a status frame alone.
@@ -97,7 +105,7 @@ class GrillClimate(BaseEntity, ClimateEntity):
         return UnitOfTemperature.FAHRENHEIT
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         # Checked for None, not just presence: the boards' own parsing
         # routines put null on the wire for the no-reading sentinel (960),
         # the same way an unplugged probe reads. `float(None)` would raise
@@ -109,7 +117,7 @@ class GrillClimate(BaseEntity, ClimateEntity):
         return None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         """The grill's setpoint, or the one just asked for.
 
         Held by the coordinator rather than here: the grill setpoint number

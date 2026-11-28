@@ -13,7 +13,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from pytboss.exceptions import GrillUnavailable, RPCError, Unauthorized
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.pitboss.const import (
     ACTIVE_SCAN_INTERVAL,
