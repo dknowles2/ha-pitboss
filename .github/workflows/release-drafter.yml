@@ -5,10 +5,42 @@ name: Release Drafter
     branches:
       - main
 
+# `pull-requests: read` is enough only because release-drafter.yml configures
+# no autolabeler; adding one needs write here.
+permissions:
+  contents: write
+  pull-requests: read
+
 jobs:
   update_release_draft:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: ".python-version"
+
+      # Release Drafter derives the version by incrementing the last published
+      # release as if it were SemVer, which never advances the year or month of
+      # this repo's YYYY.M.PATCH scheme. Resolve the version here instead and
+      # hand it to the action's `version` input, which overrides that.
+      - name: Resolve CalVer version
+        id: calver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The release marked latest: published, and not a prerelease, which
+          # is the same release the action resolves changes against. Absent on
+          # a repo with no releases yet, hence the fallback to empty.
+          last="$(gh release view --json tagName --jq .tagName || true)"
+          version="$(python scripts/calver_version.py --last-release "${last}")"
+          echo "Last published release: ${last:-none}"
+          echo "Drafting as: ${version}"
+          echo "version=${version}" >>"${GITHUB_OUTPUT}"
+
       - uses: release-drafter/release-drafter@v7.11.0
+        with:
+          version: ${{ steps.calver.outputs.version }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
