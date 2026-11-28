@@ -8,7 +8,7 @@ updates:
       homeassistant:
         patterns:
           - "homeassistant"
-          - "pytest-homeassistant-custom-component"
+          - "pytest-homeassistant"
 
   - package-ecosystem: "github-actions"
     directory: "/"

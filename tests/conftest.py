@@ -10,7 +10,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import Entity
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM, UnitSystem
 from pytboss.grills import Grill, get_grill
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.pitboss.const import DOMAIN, PROTOCOL_WSS
 
@@ -58,13 +58,13 @@ async def enable_entity(
 def mock_bluetooth_adapter_history() -> Generator[None]:
     """Stub out the BlueZ advertisement history so the suite runs off Linux.
 
-    pytest-homeassistant-custom-component forces bluetooth_adapters onto its
-    Linux backend for determinism, and patches that backend's refresh() and
-    adapters -- but not its history property. Setting up the bluetooth
-    component reads that property, which goes through dbus_fast, a Linux-only
-    dependency. Where it is absent the import falls back to
-    unpack_variants = None and the read raises TypeError, so every test that
-    sets up the integration fails while CI, which runs on Linux, stays green.
+    pytest-homeassistant forces bluetooth_adapters onto its Linux backend for
+    determinism, and patches that backend's refresh() and adapters -- but not
+    its history property. Setting up the bluetooth component reads that
+    property, which goes through dbus_fast, a Linux-only dependency. Where it
+    is absent the import falls back to unpack_variants = None and the read
+    raises TypeError, so every test that sets up the integration fails while
+    CI, which runs on Linux, stays green.
     """
     with patch("bluetooth_adapters.systems.linux.LinuxAdapters.history", {}):
         yield
@@ -73,25 +73,6 @@ def mock_bluetooth_adapter_history() -> Generator[None]:
 @pytest.fixture(autouse=True)
 def mock_bluetooth(enable_bluetooth):
     """Auto mock bluetooth."""
-
-
-@pytest.fixture(autouse=True)
-def expected_lingering_timers() -> bool:
-    """Bypass lingering-timer teardown check for the bluetooth scanner.
-
-    Setting up the bluetooth component (homeassistant/components/bluetooth,
-    required transitively since pitboss supports BLE) schedules a recurring
-    BaseHaScanner._async_expire_devices_schedule_next timer via habluetooth
-    6.26.5 that isn't cancelled when enable_bluetooth unloads its mock config
-    entry on homeassistant 2026.7.2. Remove once upstream fixes the teardown.
-    """
-    return True
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    """Enable loading custom integrations."""
-    yield
 
 
 @pytest.fixture

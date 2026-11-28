@@ -79,10 +79,15 @@ dependency is updated.
 
 ## Installation
 
-**Requires Home Assistant 2026.9.0 or newer.** HACS enforces this for you. A
-manual install does not, and on an older release the integration fails to load
-with `ModuleNotFoundError: probatio` -- the validation library Home Assistant
-builds its forms with, which it only ships from 2026.9.0 onwards.
+**Requires Home Assistant 2026.11.0 or newer.** HACS enforces this for you. A
+manual install does not, and on an older release you get one of two failures.
+Before 2026.9.0 the integration does not load at all, with
+`ModuleNotFoundError: probatio` -- the validation library Home Assistant builds
+its forms with, which it only ships from 2026.9.0 onwards. On 2026.9 and
+2026.10 it loads, but the grill thermostat raises `AttributeError:
+_attr_temperature_unit` every time it writes state: the climate entity reports
+temperatures through the `native_temperature_unit` properties Home Assistant
+introduced in 2026.11.0, and on an older release nothing reads them.
 
 ### HACS
 

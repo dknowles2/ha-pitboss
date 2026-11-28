@@ -10,7 +10,7 @@
 #
 # `target-version` is the OLDEST Python this integration has to run on, which
 # is not necessarily the one it is developed and tested on. hacs.json admits
-# Home Assistant 2026.9.0, which itself requires Python 3.14.2, so the floor
+# Home Assistant 2026.11.0, which itself requires Python 3.14.2, so the floor
 # and CI (which reads .python-version) now agree.
 #
 # It is left at py312 anyway. Raising it buys nothing -- no module here needs
