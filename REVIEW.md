@@ -92,6 +92,27 @@ scopes it to deploy keys as a class rather than to one key.
 
 `manifest.json`'s version is kept in step by `sync-manifest-version.yml`.
 
+## Release versions
+
+Releases are CalVer, `YYYY.M.PATCH`, with the month not zero padded
+(`2026.8.1`). Release Drafter only understands SemVer: left alone it takes the
+last published release, treats the three components as major/minor/patch, and
+increments the patch — right within a month, and wrong from the first day of
+the next one, because nothing in the action advances the year or month.
+
+`release-drafter.yml` therefore resolves the version itself, in
+`scripts/calver_version.py`, and passes it to the action's `version` input,
+which overrides the calculation. The period comes from today's date; the patch
+continues the last *published* release only when that release is in the same
+month, which is what keeps a draft's version stable as it accumulates changes
+instead of climbing on every push to `main`.
+
+Nothing fails when this drifts. The draft is created, CI is green, and the
+stale month only surfaces when the release is published — the draft opened in
+August 2026 was still proposing `2026.8.2` in late November, three months after
+the month it names ended. If an open draft shows a month that has passed, the
+next push to `main` renames it; it does not need fixing by hand.
+
 ## Testing
 
 CI runs, and a PR should pass:
