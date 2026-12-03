@@ -1,8 +1,8 @@
-import asyncio
 from collections.abc import Awaitable, Callable
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_DEVICE_ID,
@@ -10,9 +10,16 @@ from homeassistant.const import (
     CONF_MODEL,
     CONF_PASSWORD,
     CONF_PROTOCOL,
+    STATE_OFF,
+    STATE_UNAVAILABLE,
 )
 from homeassistant.core import HomeAssistant
-from pytboss.exceptions import GrillUnavailable, RPCError, Unauthorized
+from pytboss.exceptions import (
+    GrillUnavailable,
+    NotConnectedError,
+    RPCError,
+    Unauthorized,
+)
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.pitboss.const import (
@@ -49,10 +56,12 @@ async def test_setup_entry_unknown_protocol_errors(
     assert entry.state is ConfigEntryState.SETUP_ERROR
 
 
-async def test_setup_entry_not_ready_disconnects_and_stops(
+async def test_setup_entry_unavailable_grill_loads_with_unavailable_entities(
     hass: HomeAssistant, mock_wss_conn: Mock, mock_pitboss: Mock
 ) -> None:
+    """An offline grill finishes setup instead of staying in setup-retry."""
     mock_pitboss.start.side_effect = GrillUnavailable("nope")
+    mock_pitboss.is_connected.return_value = False
     entry = MockConfigEntry(
         title="title",
         domain=DOMAIN,
@@ -68,9 +77,36 @@ async def test_setup_entry_not_ready_disconnects_and_stops(
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert entry.state is ConfigEntryState.SETUP_RETRY
-    mock_wss_conn.disconnect.assert_awaited_once()
-    mock_pitboss.stop.assert_awaited_once()
+    assert entry.state is ConfigEntryState.LOADED
+    mock_wss_conn.disconnect.assert_not_awaited()
+    mock_pitboss.stop.assert_not_awaited()
+    # Entities exist as unavailable, while Connectivity reports disconnected.
+    climate_state = hass.states.get("climate.mygrill_grill_temperature")
+    assert climate_state is not None
+    assert climate_state.state == STATE_UNAVAILABLE
+    connectivity_state = hass.states.get("binary_sensor.mygrill_connectivity")
+    assert connectivity_state is not None
+    assert connectivity_state.state == STATE_OFF
+
+    # Once the grill powers on, a background poll brings entities online.
+    mock_pitboss.start.side_effect = None
+    mock_pitboss.is_connected.return_value = True
+    mock_pitboss.get_state.return_value = {
+        "moduleIsOn": True,
+        "grillTemp": 225,
+        "grillSetTemp": 225,
+        "isFahrenheit": True,
+    }
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    climate_state = hass.states.get("climate.mygrill_grill_temperature")
+    assert climate_state is not None
+    assert climate_state.state == "heat"
+    connectivity_state = hass.states.get("binary_sensor.mygrill_connectivity")
+    assert connectivity_state is not None
+    assert connectivity_state.state == "on"
 
 
 async def test_setup_with_the_grill_off_does_not_wait_on_the_firmware(
@@ -100,7 +136,7 @@ async def test_setup_with_the_grill_off_does_not_wait_on_the_firmware(
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.state is ConfigEntryState.LOADED
     mock_pitboss.ping.assert_awaited_once()
     mock_pitboss.get_firmware_version.assert_not_awaited()
 
@@ -208,18 +244,26 @@ async def test_setup_entry_local_connects_and_forwards_platforms(
     assert mock_http_cls.call_args.kwargs["session"] is not None
 
 
-async def test_connect_ble_timeout_raises_not_ready(
+async def test_setup_entry_ble_offline_loads_and_reconnects_on_advertisement(
     hass: HomeAssistant, mock_pitboss: Mock
 ) -> None:
+    """A powered-off BLE grill finishes setup and connects when it advertises."""
+    registered_callbacks: list[bluetooth.BluetoothCallback] = []
+
+    def capture_callback(_hass, cb, _matcher, _mode):
+        registered_callbacks.append(cb)
+        return lambda: None
+
     with (
         patch("pytboss.ble.BleConnection", autospec=True) as mock_ble_cls,
         patch(
-            "custom_components.pitboss.timeout",
-            side_effect=lambda _seconds: asyncio.timeout(0),
+            "homeassistant.components.bluetooth.async_register_callback",
+            side_effect=capture_callback,
         ),
     ):
         mock_ble_conn = mock_ble_cls.return_value
         mock_ble_conn.is_connected.return_value = False
+        mock_pitboss.is_connected.return_value = False
 
         entry = MockConfigEntry(
             title="title",
@@ -236,7 +280,89 @@ async def test_connect_ble_timeout_raises_not_ready(
         await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
 
+        assert entry.state is ConfigEntryState.LOADED
+        assert len(registered_callbacks) == 1
+        climate_state = hass.states.get("climate.mygrill_grill_temperature")
+        assert climate_state is not None
+        assert climate_state.state == STATE_UNAVAILABLE
+
+        # Simulate the grill powering on and advertising over Bluetooth.
+        async def connect_side_effect(_device):
+            mock_ble_conn.is_connected.return_value = True
+            mock_pitboss.is_connected.return_value = True
+
+        mock_ble_conn.reset_device = AsyncMock(side_effect=connect_side_effect)
+        mock_pitboss.get_state.return_value = {
+            "moduleIsOn": True,
+            "grillTemp": 225,
+            "grillSetTemp": 225,
+            "isFahrenheit": True,
+        }
+        service_info = Mock()
+        service_info.device = Mock()
+        registered_callbacks[0](service_info, bluetooth.BluetoothChange.ADVERTISEMENT)
+        await hass.async_block_till_done()
+
+    mock_ble_conn.reset_device.assert_awaited_once_with(service_info.device)
+    climate_state = hass.states.get("climate.mygrill_grill_temperature")
+    assert climate_state is not None
+    assert climate_state.state == "heat"
+
+
+async def test_setup_entry_ble_without_adapter_raises_not_ready(
+    hass: HomeAssistant, mock_pitboss: Mock
+) -> None:
+    """A missing Bluetooth adapter is a real fault and stays in setup-retry."""
+    with patch(
+        "homeassistant.components.bluetooth.async_scanner_count",
+        return_value=0,
+    ):
+        entry = MockConfigEntry(
+            title="title",
+            domain=DOMAIN,
+            data={
+                CONF_DEVICE_ID: "mygrill",
+                CONF_MODEL: "PBV4PS2",
+                CONF_PASSWORD: "asdfasdf",
+                CONF_PROTOCOL: PROTOCOL_BLE,
+            },
+            unique_id="mygrillid",
+        )
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_setup_entry_local_offline_loads_with_unavailable_entities(
+    hass: HomeAssistant, mock_pitboss: Mock
+) -> None:
+    """A powered-off local HTTP grill finishes setup and retries on poll."""
+    with patch("pytboss.http.HttpConnection", autospec=True):
+        mock_pitboss.start.side_effect = NotConnectedError("no answer")
+        mock_pitboss.is_connected.return_value = False
+
+        entry = MockConfigEntry(
+            title="title",
+            domain=DOMAIN,
+            data={
+                CONF_DEVICE_ID: "PBL-ABC123",
+                CONF_MODEL: "PBV4PS2",
+                CONF_PASSWORD: "asdfasdf",
+                CONF_PROTOCOL: PROTOCOL_LOCAL,
+                CONF_HOST: "192.168.1.50",
+            },
+            unique_id="pbl-abc123",
+        )
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    climate_state = hass.states.get("climate.pbl_abc123_grill_temperature")
+    assert climate_state is not None
+    assert climate_state.state == STATE_UNAVAILABLE
 
 
 async def test_changing_a_live_option_does_not_reload_the_entry(
@@ -370,7 +496,7 @@ async def test_other_rpc_errors_do_not_ask_for_a_password(
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.state is ConfigEntryState.LOADED
     assert hass.config_entries.flow.async_progress() == []
 
 
