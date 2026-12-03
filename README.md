@@ -27,6 +27,7 @@ dependency is updated.
 - **Reconfigurable, and it asks rather than gives up.** Change the model, password, or protocol without deleting the integration. If the grill starts rejecting the password, the integration asks you to re-enter it instead of retrying forever.
 - **Adapts to your grill.** The light, primer motor, recipe sensors, probe count, probe naming, and per-probe targets are all created from what your model and control board declare — not assumed.
 - **Polls faster when it matters.** Updates arrive quickly while the grill is running and back off in standby.
+- **Handles powered-off grills gracefully.** If your grill is unplugged or powered off when Home Assistant starts, the integration still finishes setting up and shows entities as unavailable (with `Connectivity` off) until the grill powers back on — rather than staying stuck in a setup-retry error state.
 - **Safety first, remote start off by default.** Out of the box the integration cannot light the grill: the power switch and climate card only ever turn it off. A deliberate opt-in in the integration options enables the `pitboss.start_grill` action -- and only that action; the switch and climate card refuse either way.
 
 ### Connection protocols

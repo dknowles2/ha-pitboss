@@ -5,8 +5,6 @@ For more details about this integration, please refer to
 https://github.com/dknowles2/ha-pitboss
 """
 
-from asyncio import Condition, timeout
-
 from bleak.backends.device import BLEDevice
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth.match import LOCAL_NAME
@@ -24,6 +22,7 @@ from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytboss import api, ble, grills, http, wss
 from pytboss.exceptions import InvalidGrill
 from pytboss.transport import Transport
@@ -52,22 +51,30 @@ PLATFORMS: list[Platform] = [
 ]
 
 
-async def _connect_ble(
+def _connect_ble(
     hass: HomeAssistant, entry: ConfigEntry, device_id: str
 ) -> ble.BleConnection:
-    conn = ble.BleConnection(None, loop=hass.loop)  # type: ignore
-    ready = Condition()
+    if not bluetooth.async_scanner_count(hass, connectable=True):
+        raise ConfigEntryNotReady("No connectable Bluetooth adapter available")
 
-    async def reset_device(ble_device: BLEDevice):
-        await conn.reset_device(ble_device)
-        async with ready:
-            ready.notify_all()
+    conn = ble.BleConnection(None, loop=hass.loop)  # type: ignore
+
+    async def reset_device(ble_device: BLEDevice) -> None:
+        try:
+            await conn.reset_device(ble_device)
+        except Exception as ex:  # noqa: BLE001
+            LOGGER.debug("Could not connect to %s over Bluetooth: %s", device_id, ex)
+            return
+        if conn.is_connected() and (
+            coordinator := hass.data.get(DOMAIN, {}).get(entry.entry_id)
+        ):
+            await coordinator.async_request_refresh()
 
     @callback
     def _detection_callback(
         service_info: bluetooth.BluetoothServiceInfoBleak,
         change: bluetooth.BluetoothChange,
-    ):
+    ) -> None:
         LOGGER.debug("Bluetooth device detected: %s (%s)", service_info, change)
         if conn.is_connected():
             return
@@ -81,13 +88,6 @@ async def _connect_ble(
             bluetooth.BluetoothScanningMode.ACTIVE,
         )
     )
-
-    try:
-        async with timeout(30):
-            async with ready:
-                await ready.wait_for(conn.is_connected)
-    except TimeoutError:
-        raise ConfigEntryNotReady
 
     return conn
 
@@ -119,7 +119,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_HOST], session=async_get_clientsession(hass), loop=hass.loop
         )
     elif protocol == PROTOCOL_BLE:
-        conn = await _connect_ble(hass, entry, device_id)
+        conn = _connect_ble(hass, entry, device_id)
     else:
         raise ValueError(f"Unknown protocol: {protocol}")
 
@@ -129,7 +129,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # recently, which is the wrong one for every grill on the older board.
     control_board: str | None = device_id.split("-")[0]
     try:
-        await hass.async_add_executor_job(grills.get_grill, model, control_board)
+        spec = await hass.async_add_executor_job(grills.get_grill, model, control_board)
     except InvalidGrill:
         # An entry from the era of board remapping can hold a model that was
         # never sold under the advertised prefix. Resolving by name alone is
@@ -142,7 +142,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
         control_board = None
         try:
-            await hass.async_add_executor_job(grills.get_grill, model, None)
+            spec = await hass.async_add_executor_job(grills.get_grill, model, None)
         except InvalidGrill as ex:
             # Not "not ready": `api.start()` would raise this again on every
             # retry, and no amount of waiting introduces a model to the
@@ -150,9 +150,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             raise ConfigEntryError(f"Unknown grill model: {model}") from ex
 
     # Constructed inline: since spec resolution moved into `start()`, the
-    # constructor only assigns attributes. The executor job it ran in was a
-    # holdover from when it read the grill catalogue.
+    # constructor only assigns attributes. Pre-populating `spec` lets platforms
+    # create entities even when the grill is powered off and `start()` has not
+    # yet succeeded.
     pitboss = api.PitBoss(conn, model, password=password, control_board=control_board)
+    if getattr(pitboss, "spec", None) is None:
+        pitboss.spec = spec
     device_info = DeviceInfo(
         identifiers={(DOMAIN, device_id)},
         name=device_id,
@@ -169,10 +172,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     try:
         await coordinator.async_config_entry_first_refresh()
+    except ConfigEntryNotReady as ex:
+        if ex.__cause__ is not None and not isinstance(
+            ex.__cause__, (UpdateFailed, TimeoutError)
+        ):
+            hass.data[DOMAIN].pop(entry.entry_id, None)
+            await conn.disconnect()
+            await pitboss.stop()
+            raise
+        # A grill that is powered off or unplugged is its ordinary state,
+        # not a broken integration. Keep the transport and coordinator alive
+        # so entities load as unavailable and come online automatically when
+        # the grill is powered on.
+        LOGGER.debug(
+            "Grill %s is not reachable at setup (%s); continuing in background",
+            device_id,
+            ex.__cause__ or ex,
+        )
     except Exception:
-        # Any failure here aborts the setup, so the transport has to be
-        # released. Catching only ConfigEntryNotReady stranded the socket and
-        # its receive task on every other error, and each retry added another.
+        # Any other failure (such as ConfigEntryAuthFailed or an unexpected
+        # error) aborts the setup, so the transport has to be released.
+        # Catching only ConfigEntryNotReady stranded the socket and its
+        # receive task on every other error, and each retry added another.
         hass.data[DOMAIN].pop(entry.entry_id, None)
         await conn.disconnect()
         await pitboss.stop()

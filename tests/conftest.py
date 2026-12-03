@@ -71,8 +71,20 @@ def mock_bluetooth_adapter_history() -> Generator[None]:
 
 
 @pytest.fixture(autouse=True)
-def mock_bluetooth(enable_bluetooth):
-    """Auto mock bluetooth."""
+def mock_bluetooth(enable_bluetooth) -> Generator[None]:
+    """Auto mock bluetooth.
+
+    On macOS, `enable_bluetooth`'s mocked adapter fails to start its Bleak
+    scanner because `dbus_fast` is Linux-only, leaving `async_scanner_count`
+    at 0 even though the bluetooth component itself is loaded. Stubbing it to
+    1 keeps macOS and Linux test runs consistent; tests for the no-adapter
+    case override it explicitly.
+    """
+    with patch(
+        "homeassistant.components.bluetooth.async_scanner_count",
+        return_value=1,
+    ):
+        yield
 
 
 @pytest.fixture
