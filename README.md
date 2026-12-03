@@ -1,11 +1,11 @@
 # PitBoss
 
+<!-- ha-marketplace:exclude-start -->
 [![GitHub Release][releases-shield]][releases]
 [![GitHub Activity][commits-shield]][commits]
 [![License][license-shield]](LICENSE)
-
-[![hacs][hacsbadge]][hacs]
 ![Project Maintenance][maintenance-shield]
+<!-- ha-marketplace:exclude-end -->
 
 A Home Assistant custom integration to interact with [PitBoss grills and smokers][pitboss].
 
@@ -78,9 +78,10 @@ dependency is updated.
 - **`pitboss.set_grill_password`:** Sets the grill's connection password and stores it in the config entry, so the two cannot drift apart.
 - **`pitboss.start_grill`:** Lights the grill remotely. Refused unless "Allow starting the grill remotely" is enabled in the integration options, and refused while the grill is on, disconnected, or reporting an error such as an empty hopper. Only light a grill you have prepared: lid open, burn pot clear of unburned pellets.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-**Requires Home Assistant 2026.11.0 or newer.** HACS enforces this for you. A
+**Requires Home Assistant 2026.11.0 or newer.** The Marketplace enforces this for you. A
 manual install does not, and on an older release you get one of two failures.
 Before 2026.9.0 the integration does not load at all, with
 `ModuleNotFoundError: probatio` -- the validation library Home Assistant builds
@@ -90,11 +91,12 @@ _attr_temperature_unit` every time it writes state: the climate entity reports
 temperatures through the `native_temperature_unit` properties Home Assistant
 introduced in 2026.11.0, and on an older release nothing reads them.
 
-### HACS
+### Home Assistant Marketplace
 
-If you have HACS, go to the three-dot menu and click `Custom
-repositories`. Paste the link to the Github repository and select "Integration"
-as the category.
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dknowles2&repository=ha-pitboss&category=integration)
+
+PitBoss is in the official catalog. Click the badge above, or open **Settings** →
+**Marketplace** in Home Assistant, search for **PitBoss**, and select **Install**.
 
 ### Manual
 
@@ -103,10 +105,13 @@ as the category.
 1. In the `custom_components` directory (folder) create a new folder called `pitboss`.
 1. Download _all_ the files from the `custom_components/pitboss/` directory (folder) in this repository.
 1. Place the files you downloaded in the new directory (folder) you created.
-1. Restart Home Assistant
-1. In the HA UI go to "Configuration" -> "Integrations" click "+" and search for "PitBoss"
+1. Restart Home Assistant.
+1. In Home Assistant go to **Settings** → **Devices & services**, click **Add integration**, and search for **PitBoss**.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration is done in the UI
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=pitboss)
 
 Power on your grill and it should be discovered automatically over Bluetooth. Once you
 initiate the setup process, it will ask for your exact grill model so we can properly
@@ -137,13 +142,6 @@ If you want to contribute to this please read the [Contribution guidelines](CONT
 [pitboss]: https://github.com/dknowles2/ha-pitboss
 [commits-shield]: https://img.shields.io/github/commit-activity/y/dknowles2/ha-pitboss.svg?style=for-the-badge
 [commits]: https://github.com/dknowles2/ha-pitboss/commits/main
-[hacs]: https://github.com/hacs/integration
-[hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
-[discord]: https://discord.gg/Qa5fW2R
-[discord-shield]: https://img.shields.io/discord/330944238910963714.svg?style=for-the-badge
-[exampleimg]: example.png
-[forum-shield]: https://img.shields.io/badge/community-forum-brightgreen.svg?style=for-the-badge
-[forum]: https://community.home-assistant.io/
 [license-shield]: https://img.shields.io/github/license/dknowles2/ha-pitboss.svg?style=for-the-badge
 [maintenance-shield]: https://img.shields.io/badge/maintainer-David%20Knowles%20%40dknowles2-blue.svg?style=for-the-badge
 [releases-shield]: https://img.shields.io/github/release/dknowles2/ha-pitboss.svg?style=for-the-badge
