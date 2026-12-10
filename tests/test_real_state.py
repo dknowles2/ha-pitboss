@@ -124,13 +124,15 @@ async def test_no_entity_sits_unknown_on_a_full_report(
     # Entities that legitimately have no value here, none of which are fed
     # by the state frame:
     #   * buttons have no state until pressed
-    #   * the controller diagnostics come from `Sys.GetInfo`, a separate
-    #     call the mocked API answers with nothing
+    #   * the controller diagnostics and firmware version come from separate
+    #     calls (`Sys.GetInfo`, `get_firmware_version`) the mocked API answers
+    #     with nothing
     #   * a probe target is unset until somebody sets one, and the sensor
     #     comparing against it has nothing to compare
     exempt = (
         "sensor.mygrill_controller_uptime",
         "sensor.mygrill_controller_free_memory",
+        "sensor.mygrill_firmware_version",
     )
     stuck = [
         state.entity_id
