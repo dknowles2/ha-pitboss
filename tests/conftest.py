@@ -166,8 +166,9 @@ def mock_pitboss_cls(spec: Grill) -> Generator[Mock]:
         # know about them.
         api.config = Mock()
         api.config.get_info = AsyncMock(return_value={})
-        # autospec gives this a Mock return value; targets are a dict.
+        # autospec gives these Mock/AsyncMock return values; both return dicts.
         api.get_probe_targets = AsyncMock(return_value={})
+        api.get_firmware_version = AsyncMock(return_value={})
         yield mock_cls
 
 
