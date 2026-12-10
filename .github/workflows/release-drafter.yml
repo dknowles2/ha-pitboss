@@ -4,6 +4,10 @@ name: Release Drafter
   push:
     branches:
       - main
+  # Roll the draft version over on the 1st of each month even if nothing merges.
+  schedule:
+    - cron: "5 6 1 * *"
+  workflow_dispatch:
 
 # `pull-requests: read` is enough only because release-drafter.yml configures
 # no autolabeler; adding one needs write here.
