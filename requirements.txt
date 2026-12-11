@@ -8,11 +8,11 @@
 # did not declare them. Don't re-add those pins: the extra fixes them at the
 # versions this HA release was tested against.
 colorlog==6.12.0
-homeassistant==2026.12.0
+homeassistant==2026.12.1
 mypy==2.4.1
 pip>=26.3
 pyserial-asyncio==0.6
 pyserial==3.5
 pytboss==2026.11.0
-pytest-homeassistant[bluetooth]==2026.12.0
+pytest-homeassistant[bluetooth]==2026.12.1
 ruff==0.17.6
