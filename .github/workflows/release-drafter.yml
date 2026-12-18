@@ -27,6 +27,7 @@ jobs:
       pull-requests: read
     outputs:
       release_id: ${{ steps.drafter.outputs.id }}
+      tag_name: ${{ steps.drafter.outputs.tag_name }}
       notes: ${{ steps.drafter.outputs.body }}
     steps:
       - uses: actions/checkout@v7
@@ -179,6 +180,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_ID: ${{ needs.update_release_draft.outputs.release_id }}
+          TAG_NAME: ${{ needs.update_release_draft.outputs.tag_name }}
           NOTES: ${{ needs.update_release_draft.outputs.notes }}
           RESULT: ${{ needs.write_notes.outputs.result }}
         run: |
@@ -196,6 +198,9 @@ jobs:
             grep -vxF "## What's Changed" <<<"${NOTES}"
             printf '\n</details>\n'
           } >notes.md
-          jq -n --rawfile body notes.md '{body: $body}' |
+          # GitHub resets a draft's tag to `untagged-...` when an update leaves
+          # it out, so send it back along with the description.
+          jq -n --arg tag "${TAG_NAME:?}" --rawfile body notes.md \
+            '{tag_name: $tag, body: $body}' |
             gh api --method PATCH "repos/${GH_REPO}/releases/${RELEASE_ID}" \
               --input - --silent
