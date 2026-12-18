@@ -113,6 +113,13 @@ August 2026 was still proposing `2026.8.2` in late November, three months after
 the month it names ended. If an open draft shows a month that has passed, the
 next push to `main` renames it; it does not need fixing by hand.
 
+The same workflow then has Claude rewrite the draft's description for grill
+owners, from the descriptions of the PRs in it, with Release Drafter's own list
+kept in a collapsed changelog underneath. It starts over on every run, so edits
+made to the draft by hand are lost at the next one: make them right before
+publishing. It needs the `CLAUDE_CODE_OAUTH_TOKEN` Actions secret; without it,
+or if Claude fails, the draft keeps the plain list.
+
 ## Testing
 
 CI runs, and a PR should pass:
