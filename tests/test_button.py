@@ -55,7 +55,7 @@ async def test_fast_updates_button(
 async def test_no_fast_updates_button_over_bluetooth(
     hass: HomeAssistant, mock_pitboss: Mock
 ) -> None:
-    """It only speeds up the push to the relay, so elsewhere it is a no-op."""
+    """The button exists only for the relay, because it has no effect elsewhere."""
     with patch("pytboss.ble.BleConnection", autospec=True) as mock_ble_cls:
         mock_ble_cls.return_value.is_connected.return_value = True
         mock_pitboss.get_state.return_value = {}

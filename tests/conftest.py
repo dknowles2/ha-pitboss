@@ -21,10 +21,11 @@ def get_entity[EntityT: Entity](
     entity_id: str,
     entity_type: type[EntityT],
 ) -> EntityT:
-    """Look up a live entity object bypassing the HA state machine.
+    """Return a live entity object, without the Home Assistant state machine.
 
-    Useful for exercising code paths (like a falsy-data fallback) that HA's
-    own state-write pipeline skips once an entity is marked unavailable.
+    Use this to test code that runs only when the entity has no data. Home
+    Assistant does not write the state of an unavailable entity, so that code
+    does not run there.
     """
     for platform in ep.async_get_platforms(hass, DOMAIN):
         if platform.domain == platform_domain:
@@ -40,10 +41,10 @@ async def enable_entity(
     platform_domain: str,
     unique_id: str,
 ) -> str:
-    """Turn on an entity that ships disabled, and return its entity id.
+    """Enable an entity that is disabled by default, and return its entity ID.
 
-    Reloads the entry, because a registry row going from disabled to enabled
-    is only acted on when the platform next sets up.
+    This function reloads the entry, because Home Assistant creates the entity
+    only when the platform is set up again.
     """
     registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id(platform_domain, DOMAIN, unique_id)
@@ -56,15 +57,15 @@ async def enable_entity(
 
 @pytest.fixture(autouse=True, scope="session")
 def mock_bluetooth_adapter_history() -> Generator[None]:
-    """Stub out the BlueZ advertisement history so the suite runs off Linux.
+    """Replace the BlueZ advertisement history, so that the tests run without Linux.
 
-    pytest-homeassistant forces bluetooth_adapters onto its Linux backend for
-    determinism, and patches that backend's refresh() and adapters -- but not
-    its history property. Setting up the bluetooth component reads that
-    property, which goes through dbus_fast, a Linux-only dependency. Where it
-    is absent the import falls back to unpack_variants = None and the read
-    raises TypeError, so every test that sets up the integration fails while
-    CI, which runs on Linux, stays green.
+    pytest-homeassistant always selects the Linux backend of
+    bluetooth_adapters. It patches refresh() and the adapters of that backend,
+    but not the history property. The bluetooth component reads that property
+    during setup, through dbus_fast, which exists only on Linux. On other
+    systems, the import sets unpack_variants to None and the read raises a
+    TypeError. Each test that sets up the integration then fails, but CI passes
+    because it runs on Linux.
     """
     with patch("bluetooth_adapters.systems.linux.LinuxAdapters.history", {}):
         yield
@@ -72,13 +73,13 @@ def mock_bluetooth_adapter_history() -> Generator[None]:
 
 @pytest.fixture(autouse=True)
 def mock_bluetooth(enable_bluetooth) -> Generator[None]:
-    """Auto mock bluetooth.
+    """Mock Bluetooth for all tests.
 
-    On macOS, `enable_bluetooth`'s mocked adapter fails to start its Bleak
-    scanner because `dbus_fast` is Linux-only, leaving `async_scanner_count`
-    at 0 even though the bluetooth component itself is loaded. Stubbing it to
-    1 keeps macOS and Linux test runs consistent; tests for the no-adapter
-    case override it explicitly.
+    On macOS, the mocked adapter from `enable_bluetooth` cannot start its Bleak
+    scanner, because `dbus_fast` exists only on Linux. `async_scanner_count` is
+    then 0, although the bluetooth component is loaded. This fixture sets the
+    count to 1, so that the tests give the same results on macOS and Linux. The
+    tests for a missing adapter set a different value.
     """
     with patch(
         "homeassistant.components.bluetooth.async_scanner_count",
@@ -99,7 +100,7 @@ def spec(model: str) -> Grill:
 
 @pytest.fixture
 def mock_config_entry(model: str) -> MockConfigEntry:
-    """Mock ConfigEntry."""
+    """Return a mock config entry."""
     return MockConfigEntry(
         title="title",
         domain=DOMAIN,
@@ -132,12 +133,11 @@ async def mock_add_config_entry(
         mock_config_entry.add_to_hass(hass)
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
-        # The entry's own state, not `async_domains()`. That returns the
-        # domains of *registered* entries whatever state they are in, so
-        # it is true from `add_to_hass` onward -- including for a setup
-        # that raised `ConfigEntryNotReady` and left the entry retrying.
-        # Every test in the suite comes through here, so the guard being
-        # vacuous meant none of them checked that setup worked.
+        # Check the state of the entry, not `async_domains()`. That function
+        # returns the domains of all registered entries, in all states. It is
+        # true after `add_to_hass`, even when the setup raised
+        # `ConfigEntryNotReady`. All tests use this fixture, so this check
+        # makes sure that the setup was successful.
         assert mock_config_entry.state is ConfigEntryState.LOADED
         return mock_config_entry
 
@@ -158,15 +158,16 @@ def mock_wss_conn() -> Generator[Mock]:
 
 @pytest.fixture
 def mock_pitboss_cls(spec: Grill) -> Generator[Mock]:
-    """The patched PitBoss class, for asserting on constructor arguments."""
+    """Return the patched PitBoss class, to check the constructor arguments."""
     with patch("pytboss.api.PitBoss", autospec=True) as mock_cls:
         api = mock_cls.return_value
         api.spec = spec
-        # `config` and `fs` are set in PitBoss.__init__, so autospec does not
-        # know about them.
+        # PitBoss.__init__ sets `config` and `fs`, so autospec does not include
+        # them.
         api.config = Mock()
         api.config.get_info = AsyncMock(return_value={})
-        # autospec gives these Mock/AsyncMock return values; both return dicts.
+        # autospec returns a Mock or an AsyncMock for these. The real functions
+        # return a dictionary.
         api.get_probe_targets = AsyncMock(return_value={})
         api.get_firmware_version = AsyncMock(return_value={})
         yield mock_cls

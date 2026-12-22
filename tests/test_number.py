@@ -27,10 +27,11 @@ async def test_an_entity_per_probe(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Every probe gets a target, whether or not the board has a command.
+    """Each probe has a target, with or without a board command.
 
-    This grill declares `set-probe-1-temperature` only; P2's target goes to
-    the scratchpad instead. It has two probes, so there is no P3 or P4.
+    This grill has only the `set-probe-1-temperature` command. The target for
+    P2 goes to the grill's own store. The grill has two probes, so there is no
+    P3 or P4.
     """
     await mock_add_config_entry()
     assert hass.states.get("number.mygrill_mpc_target") is not None
@@ -43,7 +44,7 @@ async def test_both_probe_entities_created(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """This grill has no MPC, so the ports keep their plain numbering."""
+    """This grill has no MPC port, so the names are "Probe 1", "Probe 2" and so on."""
     await mock_add_config_entry()
     assert hass.states.get("number.mygrill_probe_1_target") is not None
     assert hass.states.get("number.mygrill_probe_2_target") is not None
@@ -54,9 +55,9 @@ async def test_probes_without_any_command_still_get_targets(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """This grill declares no probe command at all, and has four probes.
+    """A grill with four probes and no probe command has four targets.
 
-    Before the scratchpad route it got no target entities whatsoever.
+    The targets go to the grill's own store.
     """
     await mock_add_config_entry()
     for probe_number in (1, 2, 3, 4):
@@ -72,8 +73,8 @@ async def test_native_value_and_availability(
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # Available with no probe plugged in: a target can be dialled in before
-    # the probe goes into the meat.
+    # The entity is available with no probe plugged in. The user can set a
+    # target before the probe goes into the meat.
     coordinator.async_set_updated_data({"p1Target": 165, "isFahrenheit": True})
     await hass.async_block_till_done()
     state = hass.states.get("number.mygrill_mpc_target")
@@ -89,7 +90,7 @@ async def test_native_value_and_availability(
     assert state.state == "165"
     assert state.attributes["unit_of_measurement"] == "°F"
     assert state.attributes["step"] == 1
-    # One above the board's "no target" placeholder: see
+    # This is one step above the value that means "no target". See
     # `test_the_dial_does_not_offer_the_no_target_placeholder`.
     assert state.attributes["min"] == 51
     assert state.attributes["max"] == 250
@@ -135,7 +136,7 @@ async def test_setting_a_target_goes_through_the_library(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Which route a probe takes is pytboss's business, not ours."""
+    """pytboss selects how to send the target of each probe."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"moduleIsOn": True, "isFahrenheit": True})
@@ -160,7 +161,7 @@ async def test_a_target_set_while_off_is_kept(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The grill's store rejects writes while it is off."""
+    """The grill's store does not accept values while the grill is off."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     mock_pitboss.set_probe_target.side_effect = UnsupportedOperation
@@ -174,7 +175,7 @@ async def test_a_target_set_while_off_is_kept(
         blocking=True,
     )
 
-    # Still shown, so the user sees what will be sent at power-on.
+    # The entity still shows the target that will go to the grill at power-on.
     state = hass.states.get("number.mygrill_p2_target")
     assert state is not None
     assert state.state == "165"
@@ -187,7 +188,7 @@ async def test_a_target_set_while_off_is_written_at_power_on(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """What makes setting a target on a cold grill mean anything."""
+    """A target that was set while the grill was off goes to it at power-on."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     mock_pitboss.set_probe_target.side_effect = UnsupportedOperation
@@ -220,7 +221,8 @@ async def test_targets_are_seeded_only_once_per_power_cycle(
         await coordinator._async_refresh_probe_targets({"moduleIsOn": True})
     assert mock_pitboss.set_probe_target.await_count == 1
 
-    # Power cycle: the grill's store is wiped, so it has to be seeded again.
+    # The grill goes off and on. This clears its store, so send the target
+    # again.
     await coordinator._async_refresh_probe_targets({"moduleIsOn": False})
     await coordinator._async_refresh_probe_targets({"moduleIsOn": True})
     assert mock_pitboss.set_probe_target.await_count == 2
@@ -232,7 +234,7 @@ async def test_a_target_the_grill_already_has_is_not_overwritten(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """One set elsewhere wins over the one we are holding."""
+    """A target that was set elsewhere replaces the one that we hold."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     mock_pitboss.set_probe_target.side_effect = UnsupportedOperation
@@ -254,20 +256,20 @@ async def test_a_target_restored_after_a_power_cycle_still_reaches_the_grill(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The grill cycled while Home Assistant was down, and is on again.
+    """A restored target goes to a grill that restarted while we were stopped.
 
-    Entities are added after the coordinator's first refresh, so by the time
-    a restored target arrives the coordinator has already seeded against an
-    empty set. Without re-arming, the target would show here and never be
-    written to the grill.
+    Home Assistant adds the entities after the first refresh. That refresh has
+    already sent an empty set of targets. The restored target must start a
+    second send, or it shows here but never goes to the grill.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    # First refresh: grill is on, its store was wiped by the power cycle.
+    # This is the first refresh. The grill is on, and the restart cleared its
+    # store.
     await coordinator._async_refresh_probe_targets({"moduleIsOn": True})
     mock_pitboss.set_probe_target.reset_mock()
 
-    # The entity now restores what we were holding before the restart.
+    # Now the entity restores the target from before the restart.
     coordinator.note_restored_target(2, 165)
     await coordinator._async_refresh_probe_targets({"moduleIsOn": True})
 
@@ -280,7 +282,7 @@ async def test_a_restored_target_the_grill_already_has_is_not_rewritten(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Re-arming must not overwrite a target set from the vendor's app."""
+    """A restored target must not replace one that was set in the vendor's app."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     mock_pitboss.get_probe_targets.return_value = {2: 190}
@@ -300,11 +302,11 @@ async def test_the_value_we_set_survives_a_stale_board_report(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The board keeps reporting the previous target for a moment.
+    """The entity holds the requested target while the board reports the old one.
 
-    `probe_target` puts `pNTarget` first, so reading it straight back after a
-    set makes the slider snap to the old value. 15 of the 20 control boards
-    report `p1Target`, so this is the common path rather than an edge case.
+    `probe_target` uses `pNTarget` first, so the slider would go back to the
+    old value. This is the usual case, because 15 of the 20 control boards
+    report `p1Target`.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -325,7 +327,7 @@ async def test_the_value_we_set_survives_a_stale_board_report(
     assert state is not None
     assert state.state == "180"
 
-    # Still the old value on the wire; the entity must not follow it back.
+    # The board still reports the old value. The entity must not show it.
     coordinator.async_set_updated_data(
         {"p1Target": 165, "p1Temp": 70, "isFahrenheit": True}
     )
@@ -341,7 +343,7 @@ async def test_the_grill_wins_once_it_confirms(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Once the board reports the new target, it is the board's value again."""
+    """After the board reports the new target, the entity uses the board's value."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"p1Target": 165, "isFahrenheit": True})
@@ -371,7 +373,7 @@ async def test_a_unit_change_invalidates_the_held_target(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """A target held from a Fahrenheit set is meaningless after a flip."""
+    """A target that was requested in Fahrenheit is wrong after a unit change."""
     entry = await mock_add_config_entry()
     coordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"moduleIsOn": True, "isFahrenheit": True})
@@ -384,22 +386,21 @@ async def test_a_unit_change_invalidates_the_held_target(
         blocking=True,
     )
 
-    # 90 C rather than 74: 74 C is 165.2 F, which renders as "165.0" once
-    # rounded to the step -- the same number as the stale held 165, which
-    # this could then only tell apart by its rendering. 90 C is 194 F, so
-    # the right answer and the wrong one are different numbers.
+    # Use 90 °C, which is 194 °F. Do not use 74 °C. It is 165.2 °F, which
+    # rounds to the held value of 165, so the test could not detect the error.
     coordinator.async_set_updated_data(
         {"moduleIsOn": True, "isFahrenheit": False, "p2Target": 90}
     )
     await hass.async_block_till_done()
     state = hass.states.get("number.mygrill_p2_target")
     assert state is not None
-    # 90 C converted for the imperial-unit test HA, not the stale 165.
+    # This is 90 °C in Fahrenheit, because the test uses imperial units. It is
+    # not the old value of 165.
     assert float(state.state) == 194.0
 
 
 def _stored_target(entity_id: str, value: float, unit: str) -> tuple[State, dict]:
-    """A probe target as `RestoreNumber` would have written it at shutdown."""
+    """Return a probe target as `RestoreNumber` writes it at shutdown."""
     return (
         State(entity_id, str(value), {"unit_of_measurement": unit}),
         {
@@ -418,12 +419,11 @@ async def test_a_restored_target_is_converted_into_the_grills_unit(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The grill was switched to Fahrenheit while Home Assistant was down.
+    """The unit of the grill changed to Fahrenheit while we were stopped.
 
-    The restored number carries the unit it was displayed in; the coordinator
-    reads it as the grill's *current* unit. Skipping the conversion would file
-    a 71 °C target as 71 °F -- below the bottom of the probe range, and no
-    warmer than the meat starts out.
+    The restored number has the unit that was displayed. The coordinator reads
+    it in the grill's current unit. Without a conversion, a target of 71 °C
+    would become 71 °F, which is below the range of the probe.
     """
     mock_restore_cache_with_extra_data(
         hass,
@@ -433,7 +433,7 @@ async def test_a_restored_target_is_converted_into_the_grills_unit(
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # 71 °C is 159.8 °F, and the grill takes whole degrees.
+    # 71 °C is 159.8 °F, and the grill accepts whole degrees only.
     assert coordinator.restored_targets[2] == 160
 
 
@@ -442,7 +442,7 @@ async def test_a_restored_target_already_in_the_grills_unit_is_left_alone(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The common case: nothing changed over the restart."""
+    """The usual case: nothing changed during the restart."""
     mock_restore_cache_with_extra_data(
         hass,
         [_stored_target("number.mygrill_p2_target", 165, UnitOfTemperature.FAHRENHEIT)],
@@ -460,15 +460,15 @@ async def test_the_grills_own_target_wins_over_a_restored_one(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """A target set from the vendor's app while we were down is the truth."""
+    """A target that was set in the vendor's app replaces the restored one."""
     mock_restore_cache_with_extra_data(
         hass,
         [_stored_target("number.mygrill_p2_target", 165, UnitOfTemperature.FAHRENHEIT)],
     )
     mock_pitboss.get_probe_targets.return_value = {2: 190}
-    # The grill only holds targets while it is on, so `mock_add_config_entry`'s
-    # empty state would never read them. `side_effect` wins over the
-    # `return_value` that fixture assigns inside its callback.
+    # The grill has targets only while it is on. With the empty state from
+    # `mock_add_config_entry`, the code would not read them. `side_effect` has
+    # priority over the `return_value` that the fixture sets.
     mock_pitboss.get_state.side_effect = lambda: {
         "moduleIsOn": True,
         "isFahrenheit": True,
@@ -487,11 +487,11 @@ async def test_a_target_the_grill_never_takes_is_dropped_after_the_window(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The slider shows what we asked for, but not indefinitely.
+    """The entity shows the requested value for a limited time only.
 
-    `native_value` holds the value we sent so the slider does not snap back
-    to the board's stale `pNTarget`. If the grill never reports it, holding
-    it forever would show a target the meat will never be cooked to.
+    `native_value` holds the value so that the slider does not go back to the
+    old `pNTarget`. If the grill never reports the new value, the entity must
+    stop showing it, because the grill does not use it.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -510,7 +510,7 @@ async def test_a_target_the_grill_never_takes_is_dropped_after_the_window(
     assert state is not None
     assert state.state == "180"
 
-    # The grill keeps reporting the old target.
+    # The grill continues to report the old target.
     mock_pitboss.get_state.reset_mock()
     async_fire_time_changed(
         hass, dt_util.utcnow() + timedelta(seconds=MCU_SETTLE_SECONDS + 1)
@@ -520,7 +520,7 @@ async def test_a_target_the_grill_never_takes_is_dropped_after_the_window(
     state = hass.states.get("number.mygrill_mpc_target")
     assert state is not None
     assert state.state == "165"
-    # The window asks the grill again rather than waiting out the poll.
+    # At the end of the settle period, we also read the grill again.
     assert mock_pitboss.get_state.await_count >= 1
 
 
@@ -530,7 +530,7 @@ async def test_a_target_the_grill_takes_survives_the_window(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The other half: the window must not undo a target that landed."""
+    """The end of the settle period does not remove a target that was accepted."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data(
@@ -566,11 +566,11 @@ async def test_a_second_set_replaces_the_window_rather_than_queueing(
     freezer: FrozenDateTimeFactory,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The second set restarts the window; it does not inherit the first's.
+    """The second set starts a new settle period.
 
-    The two sets are deliberately apart in time. If the first set's timer were
-    left armed, it would fire while the second value was only part-way through
-    its own window, dropping a target the grill may yet be about to report.
+    There is some time between the two sets. If the first timer stayed active,
+    it would end during the second settle period, and remove a target that the
+    grill can still report.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -586,7 +586,7 @@ async def test_a_second_set_replaces_the_window_rather_than_queueing(
         blocking=True,
     )
 
-    # Most of the way through the first window, but not through it.
+    # Go near the end of the first settle period, but not past it.
     freezer.tick(timedelta(seconds=MCU_SETTLE_SECONDS - 1))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -603,7 +603,7 @@ async def test_a_second_set_replaces_the_window_rather_than_queueing(
     )
     assert entity._pending_value == 200
 
-    # Past when the first window would have expired, inside the second.
+    # Go past the end of the first settle period, but stay in the second.
     freezer.tick(timedelta(seconds=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -612,7 +612,7 @@ async def test_a_second_set_replaces_the_window_rather_than_queueing(
     assert state is not None
     assert state.state == "200"
 
-    # The second window, having run its course, drops back to the grill.
+    # The second settle period ends, and the entity shows the grill's value.
     freezer.tick(timedelta(seconds=MCU_SETTLE_SECONDS))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
@@ -628,7 +628,7 @@ async def test_chamber_setpoint_ships_disabled(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """A second control over a setting the climate entity already exposes."""
+    """The climate entity controls the same setting, so this one is disabled."""
     await mock_add_config_entry()
     assert hass.states.get("number.mygrill_chamber_setpoint") is None
     registry = er.async_get(hass)
@@ -661,7 +661,8 @@ async def test_chamber_setpoint_snaps_to_what_the_board_honours(
         blocking=True,
     )
 
-    # PBV4PS2's board takes setpoints in tens; 275 is not on its list.
+    # The PBV4PS2 board accepts setpoints in steps of ten, so it does not
+    # accept 275.
     mock_pitboss.set_grill_temperature.assert_awaited_once_with(270)
     state = hass.states.get(entity_id)
     assert state is not None
@@ -673,7 +674,7 @@ async def test_chamber_setpoint_bounds_come_from_the_boards_setpoints(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The same bounds the climate entity publishes, from the same source."""
+    """The limits are the same as those of the climate entity."""
     entry = await mock_add_config_entry()
     entity_id = await enable_entity(hass, entry, "number", "chamber_setpoint_mygrillid")
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -699,12 +700,12 @@ async def test_chamber_setpoint_steps_in_the_unit_it_is_shown_in(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     want_step: float,
 ) -> None:
-    """`NumberEntity` converts the bounds but passes the step through as-is.
+    """The step agrees with the unit that Home Assistant displays.
 
-    So a step picked for the grill's own unit would be applied to whichever
-    unit the value is displayed in -- five Celsius degrees where five
-    Fahrenheit was meant. Same Fahrenheit grill both times; only the unit it
-    is being shown in differs.
+    `NumberEntity` converts the limits but not the step. A step of five
+    Fahrenheit degrees could become five Celsius degrees. The test uses the
+    same Fahrenheit grill for the two cases, and changes only the displayed
+    unit.
     """
     entry = await mock_add_config_entry()
     entity_id = await enable_entity(hass, entry, "number", "chamber_setpoint_mygrillid")
@@ -723,11 +724,11 @@ async def test_the_two_setpoint_controls_never_disagree(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The reason the held setpoint lives on the coordinator.
+    """A change to one setpoint control shows immediately in the other.
 
-    Held per entity, whichever control was not used would go on showing the
-    previous setpoint for the length of the settle window -- the grill has
-    not reported the new one yet, and that is all a second entity could read.
+    This is why the coordinator holds the requested setpoint. If each entity
+    held its own value, the other would show the old setpoint until the settle
+    period ends, because the grill has not reported the new one.
     """
     entry = await mock_add_config_entry()
     entity_id = await enable_entity(hass, entry, "number", "chamber_setpoint_mygrillid")
@@ -737,7 +738,7 @@ async def test_the_two_setpoint_controls_never_disagree(
     )
     await hass.async_block_till_done()
 
-    # Set on the climate entity; the number follows at once.
+    # Set the value on the climate entity. The number changes immediately.
     await hass.services.async_call(
         "climate",
         "set_temperature",
@@ -748,7 +749,7 @@ async def test_the_two_setpoint_controls_never_disagree(
     assert state is not None
     assert float(state.state) == 300.0
 
-    # And the other way round.
+    # Now set the value on the number.
     await hass.services.async_call(
         "number",
         "set_value",
@@ -766,11 +767,10 @@ async def test_the_settle_timer_does_not_outlive_the_entry(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Otherwise an `async_call_later` stays scheduled past the unload.
+    """An unload cancels the `async_call_later` timer.
 
-    Asserted on the handle rather than on a refresh that never comes: the
-    base coordinator refuses to refresh once shut down, so the callback
-    firing is harmless in itself and only the live timer is the problem.
+    The test checks the timer itself. A late callback would do no harm, because
+    the base coordinator does not refresh after a shutdown.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -799,12 +799,11 @@ async def test_the_dial_does_not_offer_the_no_target_placeholder(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The minimum offered must be a target that can stick.
+    """The user can keep the minimum value as a target.
 
-    `probe_target` drops the board's placeholder, so a dial whose own
-    minimum is that value would accept a set, hold it for the settle
-    window, and then report unknown -- which reads as a bug to whoever
-    hits the bottom of the slider.
+    `probe_target` ignores the value that means "no target". If the slider
+    offered that value, the entity would hold it for the settle period and then
+    become unknown.
     """
     entry = await mock_add_config_entry()
     coordinator = hass.data[DOMAIN][entry.entry_id]
@@ -816,6 +815,6 @@ async def test_the_dial_does_not_offer_the_no_target_placeholder(
     minimum = state.attributes["min"]
     assert minimum > coordinator.probe_target_floor
 
-    # And the minimum it does offer survives being set.
+    # The minimum that the entity offers stays set.
     coordinator.probe_targets[1] = int(minimum)
     assert coordinator.probe_target(1) == int(minimum)

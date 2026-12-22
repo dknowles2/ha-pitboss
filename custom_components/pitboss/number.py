@@ -49,11 +49,11 @@ PROBE_DESCRIPTIONS = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ):
-    """Setup number platform."""
+    """Set up the number platform."""
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     assert entry.unique_id is not None
-    # No model in the catalogue declares 0, but an unknown grill having no
-    # probes should mean no probe targets rather than one.
+    # No model in the catalogue has 0 probes. If an unknown grill has none, do
+    # not create probe targets.
     probe_count = coordinator.api.spec.meat_probes or 0
     entities: list[NumberEntity] = [
         TargetProbeTemperature(coordinator, entry.unique_id, description)
@@ -65,17 +65,18 @@ async def async_setup_entry(
 
 
 class ChamberSetpoint(BaseEntity, NumberEntity):
-    """The grill's setpoint, alongside the climate entity's slider.
+    """The setpoint of the grill, as a number entity.
 
-    Disabled by default, and the writable half of what
-    https://github.com/dknowles2/ha-pitboss/issues/113 asks for: a `number`
-    resolves a per-entity unit from the entity registry, a `climate` entity
-    does not, so this is the only way to dial the grill in Fahrenheit from a
-    Home Assistant running in Celsius. See `ChamberTemperature` for the
-    readout and for why the climate entity stays.
+    This entity is disabled by default. It controls the same setting as the
+    climate entity. Home Assistant lets the user select the unit of a `number`
+    entity, but not the unit of a `climate` entity. Thus, with this entity, a
+    user can set the grill in Fahrenheit when Home Assistant uses Celsius. See
+    https://github.com/dknowles2/ha-pitboss/issues/113. `ChamberTemperature`
+    shows the temperature in the same way, and explains why the climate entity
+    stays.
 
-    Both controls write through the coordinator, so setting one moves the
-    other immediately rather than at the end of the settle window.
+    The two controls send their values through the coordinator. When one
+    changes, the other changes immediately.
     """
 
     _attr_device_class = NumberDeviceClass.TEMPERATURE
@@ -97,14 +98,14 @@ class ChamberSetpoint(BaseEntity, NumberEntity):
 
     @property
     def native_step(self) -> float:
-        """The step, in whatever unit the value is being *displayed* in.
+        """Return the step in the unit that Home Assistant displays.
 
-        `NumberEntity` converts the minimum and the maximum into the unit the
-        user picked but passes `native_step` through untouched, so a step
-        chosen for the grill's unit would be applied to the other one -- five
-        Celsius degrees where five Fahrenheit was meant. Keyed off
-        `unit_of_measurement`, which is the registry override when there is
-        one and the unit system otherwise.
+        `NumberEntity` converts the minimum and the maximum to the user's unit,
+        but it does not convert `native_step`. If we used the step for the
+        grill's unit, a step of five Fahrenheit degrees could become five
+        Celsius degrees. Thus we use `unit_of_measurement`. It contains the
+        user's selected unit, or the unit of the Home Assistant unit system if
+        the user did not select one.
         """
         if self.unit_of_measurement == UnitOfTemperature.FAHRENHEIT:
             return float(GRILL_FAHRENHEIT_STEP)
@@ -116,8 +117,7 @@ class ChamberSetpoint(BaseEntity, NumberEntity):
 
     @property
     def native_min_value(self) -> float:
-        # The setpoint list, with nothing behind it -- the same bounds the
-        # climate entity publishes, from the same source.
+        # The limits come from the setpoint list, as for the climate entity.
         return min(self._accepted_setpoints)
 
     @property
@@ -133,11 +133,11 @@ class ChamberSetpoint(BaseEntity, NumberEntity):
 
 
 class TargetProbeTemperature(BaseEntity, RestoreNumber):
-    """PitBoss target probe temperature class.
+    """The target temperature of one probe.
 
-    Deliberately not gated on the probe being plugged in: the grill accepts a
-    target for an empty port, so it can be dialled in before the probe goes
-    into the meat.
+    This entity is available when the probe is not plugged in. The grill
+    accepts a target for an empty port, so the user can set it before the probe
+    goes into the meat.
     """
 
     def __init__(
@@ -156,15 +156,16 @@ class TargetProbeTemperature(BaseEntity, RestoreNumber):
         self._cancel_settle: CALLBACK_TYPE | None = None
 
     async def async_added_to_hass(self) -> None:
-        """Restore the target we last set for this probe.
+        """Restore the last target that Home Assistant set for this probe.
 
-        The grill's own store is wiped when it is switched off, so without
-        this a target set on a cold grill would not survive a Home Assistant
-        restart. Anything the grill is holding wins over the restored value.
+        The grill clears its own store when it goes off. Without this function,
+        a target that the user set while the grill was off would be lost when
+        Home Assistant restarts. If the grill has a target, that target
+        replaces the restored value.
         """
         await super().async_added_to_hass()
-        # Registered once rather than per set: `async_on_remove` only appends,
-        # so re-registering would grow the list for the life of the entity.
+        # Register this one time, not on each set. `async_on_remove` only adds
+        # to a list, so the list would grow for as long as the entity exists.
         self.async_on_remove(self._cancel_pending_settle)
         probe_number = self.entity_description.probe_number
         if self.coordinator.probe_target(probe_number) is not None:
@@ -172,8 +173,9 @@ class TargetProbeTemperature(BaseEntity, RestoreNumber):
         last_data = await self.async_get_last_number_data()
         if last_data is None or last_data.native_value is None:
             return
-        # `probe_targets` holds grill-unit values; the restored one carries the
-        # unit it was displayed in, which the grill may since have changed.
+        # `probe_targets` contains values in the grill's unit. The restored
+        # value has the unit that was displayed at that time. The grill's unit
+        # can be different now.
         value = last_data.native_value
         stored_unit = last_data.native_unit_of_measurement
         if stored_unit and stored_unit != self.coordinator.grill_unit:
@@ -202,16 +204,15 @@ class TargetProbeTemperature(BaseEntity, RestoreNumber):
 
     @property
     def native_value(self) -> float | None:
-        """Return the probe target, in the grill's own unit.
+        """Return the target of the probe, in the grill's unit.
 
-        Deliberately an int: coercing to float would render the state as
-        "165.0" where it has always been "165".
+        The value is an int. A float would change the state from "165" to
+        "165.0".
 
-        Shows what we asked for until the grill confirms it. `probe_target`
-        puts the board's own `pNTarget` first, and that is still the previous
-        value for as long as it takes the board to report the new one, so
-        reading it straight back would make the slider snap to the old
-        setting.
+        This property shows the requested value until the grill confirms it.
+        `probe_target` uses the board's `pNTarget` first, and for a short time
+        that is still the old value. If we showed it, the slider would go back
+        to the old setting.
         """
         if self._pending_value is not None:
             return self._pending_value
@@ -219,8 +220,9 @@ class TargetProbeTemperature(BaseEntity, RestoreNumber):
 
     @callback
     def _handle_coordinator_update(self) -> None:
-        # A unit change invalidates the held number; see the climate entity
-        # for the reasoning. The grill's own target wins either way.
+        # If the unit changes, the pending value is no longer correct. The
+        # climate entity does the same. In all cases, the target that the grill
+        # reports is used.
         if self._pending_value is not None and (
             self.coordinator.grill_unit != self._pending_unit
             or self.coordinator.probe_target(self.entity_description.probe_number)
@@ -230,18 +232,18 @@ class TargetProbeTemperature(BaseEntity, RestoreNumber):
         super()._handle_coordinator_update()
 
     async def async_set_native_value(self, value: float) -> None:
-        """Set the target, by whichever route this probe supports."""
+        """Set the target for this probe."""
         target = round(value)
         await self.coordinator.async_set_probe_target(
             self.entity_description.probe_number, target
         )
         self._pending_value = target
         self._pending_unit = self.coordinator.grill_unit
-        # Siblings read the coordinator too -- the target-reached sensor
-        # follows the grill rather than this pending value.
+        # Other entities also read the coordinator. The target-reached sensor
+        # uses the grill's target, not this pending value.
         self.coordinator.async_update_listeners()
-        # A second set inside the window replaces the timer rather than
-        # queueing another.
+        # If the user sets a second value during the settle period, replace the
+        # timer. Do not start a second one.
         self._cancel_pending_settle()
         self._cancel_settle = async_call_later(
             self.hass, MCU_SETTLE_SECONDS, self._async_confirm
@@ -250,30 +252,29 @@ class TargetProbeTemperature(BaseEntity, RestoreNumber):
     async def _async_confirm(self, _now) -> None:
         self._cancel_settle = None
         await self.coordinator.async_request_refresh()
-        # One settle window is all the pending value is for. If the refresh
-        # confirmed it, `_handle_coordinator_update` has already cleared it;
-        # if the grill did not take it, follow the grill rather than assert a
-        # value it will never report.
+        # The pending value applies for one settle period only. If the grill
+        # confirmed the value, `_handle_coordinator_update` has already cleared
+        # it. If the grill did not accept the value, show the value that the
+        # grill reports.
         if self._pending_value is not None:
             self._pending_value = None
             self.async_write_ha_state()
 
     @property
     def native_min_value(self) -> float:
-        """The lowest target that means anything.
+        """Return the lowest target that the user can set.
 
-        One step above the board's "no target" placeholder, which
-        `probe_target` discards: offering the placeholder itself would put a
-        value on the dial that the entity reports back as unknown once the
-        settle window closes. Read from the coordinator rather than
-        converted here, so the dial and the value it drops cannot drift
-        apart -- both are in the grill's own unit.
+        This is one step above the value that the board uses for "no target".
+        `probe_target` ignores that value. If the user could set it, the entity
+        would become unknown after the settle period. The value comes from the
+        coordinator, in the grill's unit, so this limit and `probe_target`
+        always agree.
         """
         return float(self.coordinator.probe_target_floor + 1)
 
     @property
     def native_max_value(self) -> float:
-        """Return the maximum value."""
+        """Return the highest target that the user can set."""
         return TemperatureConverter.convert(
             DEFAULT_PROBE_MAX_TEMP,
             UnitOfTemperature.FAHRENHEIT,

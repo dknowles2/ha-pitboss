@@ -12,8 +12,8 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    # Only Dependabot PRs touch requirements.txt without a matching manifest
-    # bump; run for its branches so a version drift gets fixed automatically.
+    # Only Dependabot PRs change requirements.txt without the same change in
+    # the manifest. Run for those branches only, and correct the manifest.
     if: github.actor == 'dependabot[bot]'
     steps:
       - uses: actions/checkout@v7

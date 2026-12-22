@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Generates docs/SUPPORTED_GRILLS.md from pytboss's grill definitions.
+"""Make docs/SUPPORTED_GRILLS.md from the grill definitions in pytboss.
 
-This maps each grill model supported by the `pytboss` library to the
-Home Assistant entities/features this integration will expose for it
-(lights, meat probes, primer motor, recipe mode, temperature range).
+The table shows the Home Assistant features of each grill model that `pytboss`
+supports: lights, meat probes, primer motor, recipe mode and temperature range.
 
-Run manually with:
+To run it manually:
 
     python3 -m scripts.generate_grill_docs
 
-This is also run automatically by the "Update grill docs" GitHub Actions
-workflow whenever the `pytboss` dependency version is bumped (e.g. by
-Dependabot), keeping docs/SUPPORTED_GRILLS.md in sync without manual effort.
+The "Update grill docs" workflow in GitHub Actions also runs it when the
+version of `pytboss` changes, for example in a Dependabot PR.
 """
 
 from pathlib import Path
@@ -41,7 +39,7 @@ def _yesno(value: bool) -> str:
 
 
 def main() -> None:
-    """Generates the supported grills doc."""
+    """Write the document."""
     lines = [HEADER]
     for grill in sorted(grills.get_grills(), key=lambda g: g.name.lower()):
         has_primer = "turn-primer-motor-on" in grill.control_board.commands

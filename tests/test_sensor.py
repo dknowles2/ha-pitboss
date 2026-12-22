@@ -31,8 +31,8 @@ async def test_probe_sensors_enabled_by_meat_probes(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    # PBV4PS2 has 2 meat probes, so probes 1-2 are enabled by default and
-    # probes 3-4 are registered but disabled.
+    # PBV4PS2 has 2 meat probes. The sensors for probes 1 and 2 are enabled by
+    # default. Those for probes 3 and 4 are in the registry but are disabled.
     await mock_add_config_entry()
     registry = er.async_get(hass)
     assert hass.states.get("sensor.mygrill_mpc") is not None
@@ -61,7 +61,7 @@ async def test_recipe_time_records_no_statistics(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """A countdown is not a measurement; statistics of it mean nothing."""
+    """The recipe sensors have no state class, because statistics have no use here."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data(
@@ -73,7 +73,7 @@ async def test_recipe_time_records_no_statistics(
     assert state.state == "90"
     assert "state_class" not in state.attributes
 
-    # The step index is not a measurement either.
+    # The step number also has no state class.
     coordinator.async_set_updated_data(
         cast(StateDict, {"moduleIsOn": True, "recipeStep": 2})
     )
@@ -89,10 +89,9 @@ async def test_recipe_sensors_absent_when_unsupported(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
     await mock_add_config_entry()
-    # Anchored on a sensor PB2180LK does have. Absence alone passes if
-    # the platform never set up at all, or if an entity id is renamed --
-    # this is the only absence assertion in the suite without a sibling
-    # to hold it down.
+    # Also check for a sensor that PB2180LK has. If we only checked that
+    # sensors are absent, the test would pass when the platform is not set up,
+    # or when an entity ID changes.
     assert hass.states.get("sensor.mygrill_probe_1") is not None
     assert hass.states.get("sensor.mygrill_recipe_time") is None
     assert hass.states.get("sensor.mygrill_recipe_step") is None
@@ -103,8 +102,8 @@ async def test_probe_native_value_and_unit(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    # hass units default to US customary (Fahrenheit), so the sensor's
-    # native Celsius value gets auto-converted for display.
+    # The default unit system of the test is US customary. Home Assistant
+    # converts the Celsius value to Fahrenheit.
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"p1Temp": 165, "isFahrenheit": True})
@@ -127,10 +126,10 @@ async def test_probe_absent_unit_flag_reads_as_fahrenheit(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Without isFahrenheit the probe value must be declared Fahrenheit.
+    """The unit is Fahrenheit when the state has no isFahrenheit flag.
 
-    Declaring Celsius made Home Assistant convert a raw 165 into 329 F for
-    the status-frame-only window.
+    If the unit were Celsius, Home Assistant would convert 165 to 329 °F while
+    the state contains only a status frame.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -150,8 +149,8 @@ async def test_recipe_sensor_availability(
 ) -> None:
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-    # recipeStep is really an int at runtime, despite pytboss's StateDict
-    # (incorrectly) typing it as bool.
+    # recipeStep is an int, although StateDict in pytboss declares it as a
+    # bool.
     coordinator.async_set_updated_data(
         cast(StateDict, {"moduleIsOn": False, "recipeStep": 2})
     )
@@ -168,8 +167,8 @@ async def test_recipe_sensor_availability(
     assert state is not None
     assert state.state == "2"
 
-    # A frame that carries no moduleIsOn reads as off, the same default the
-    # power switch applies to the same key.
+    # A frame without moduleIsOn means off. The power switch uses the same
+    # default.
     coordinator.async_set_updated_data(cast(StateDict, {"recipeStep": 2}))
     await hass.async_block_till_done()
     state = hass.states.get("sensor.mygrill_recipe_step")
@@ -193,7 +192,7 @@ async def test_firmware_version_sensor(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Read once at setup, and reported on the device too."""
+    """Setup reads the version one time, and the device page also shows it."""
     mock_pitboss.get_firmware_version.return_value = {"firmwareVersion": "0.5.7"}
     entry = await mock_add_config_entry()
 
@@ -214,11 +213,10 @@ async def test_firmware_sensor_recovers_from_a_failed_first_read(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """A failed read must not break setup, and is retried until it works.
+    """A failed read does not stop setup, and we try again until it is successful.
 
-    The sensor exists from the start -- merely unavailable -- because a
-    grill that is slow to answer once should not lose the entity until
-    the integration is reloaded.
+    The sensor always exists, but it is unavailable until the first good read.
+    Thus one slow answer does not remove the entity until a reload.
     """
     mock_pitboss.get_firmware_version.side_effect = RuntimeError("nope")
     entry = await mock_add_config_entry()
@@ -227,8 +225,8 @@ async def test_firmware_sensor_recovers_from_a_failed_first_read(
     assert state is not None
     assert state.state == STATE_UNAVAILABLE
 
-    # Retries follow the diagnostics cadence, not the poll rate: a poll
-    # landing inside the gate must not ask again.
+    # The time between attempts is the same as for the diagnostic values. A
+    # poll before that time must not try again.
     attempts = mock_pitboss.get_firmware_version.await_count
     mock_pitboss.get_firmware_version.side_effect = None
     mock_pitboss.get_firmware_version.return_value = {"firmwareVersion": "0.5.7"}
@@ -242,8 +240,8 @@ async def test_firmware_sensor_recovers_from_a_failed_first_read(
     assert state is not None
     assert state.state == STATE_UNAVAILABLE
 
-    # The gate elapses (monotonic time cannot be frozen from a test, so it
-    # is aged directly) and the next poll's read succeeds.
+    # That time passes, and the next read is successful. A test cannot stop
+    # monotonic time, so we change the stored time.
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     assert coordinator._firmware_attempted_at is not None
     coordinator._firmware_attempted_at -= SYS_INFO_INTERVAL + 1
@@ -280,7 +278,7 @@ async def test_controller_diagnostics_are_not_read_every_poll(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """They change slowly; a round trip per poll would be wasted."""
+    """These values change slowly, so we do not read them on each poll."""
     mock_pitboss.config.get_info.return_value = {"uptime": 3600, "ram_free": 61000}
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -296,7 +294,7 @@ async def test_probes_keep_plain_numbering_without_mpc(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Only grills with a control port get the MPC/P2 naming."""
+    """Only grills with a control port use the names MPC and P2."""
     await mock_add_config_entry()
     assert hass.states.get("sensor.mygrill_probe_1") is not None
     assert hass.states.get("sensor.mygrill_mpc") is None
@@ -308,11 +306,11 @@ async def test_a_late_firmware_read_reaches_the_device_page(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The retry populated the sensor but not the device registry.
+    """A version that arrives after setup also goes to the device registry.
 
-    `device_info` is only read when the device is created, so a version that
-    arrives after setup had nowhere to go: the sensor showed it while the
-    device page stayed blank until the integration was reloaded.
+    Home Assistant reads `device_info` only when it creates the device. Before
+    the correction, the sensor showed the version, but the device page did not
+    show it until a reload.
     """
     mock_pitboss.get_firmware_version.side_effect = RuntimeError("nope")
     entry = await mock_add_config_entry()
@@ -346,10 +344,10 @@ async def test_chamber_temperature_ships_disabled(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """It duplicates a reading the climate entity already publishes.
+    """This sensor is disabled, because the climate entity shows the same value.
 
-    Only worth having for the unit override it accepts and the climate
-    entity does not, so it stays out of the way until someone asks for it.
+    It is useful only for a user who wants to select a different unit. The
+    climate entity does not permit that.
     """
     await mock_add_config_entry()
     assert hass.states.get("sensor.mygrill_chamber_temperature") is None
@@ -386,7 +384,7 @@ async def test_chamber_temperature_null_reading_is_unknown(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The boards put null on the wire for the no-reading sentinel."""
+    """The sensor is unknown when the board sends null for "no reading"."""
     entry = await mock_add_config_entry()
     entity_id = await enable_entity(hass, entry, "sensor", "chamber_temp_mygrillid")
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -406,12 +404,11 @@ async def test_chamber_temperature_takes_a_unit_override(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The entire reason this entity exists.
+    """The user can show this sensor in a different unit.
 
-    A Celsius grill on a metric Home Assistant, shown in Fahrenheit. The
-    climate entity is fed the same registry option and ignores it -- there is
-    no lookup for it in `climate/__init__.py` -- which is what this asserts by
-    reading both at once.
+    The test uses a Celsius grill and a metric Home Assistant, and selects
+    Fahrenheit. The climate entity gets the same registry option but ignores
+    it. The test reads the two entities to show the difference.
     """
     entry = await mock_add_config_entry()
     entity_id = await enable_entity(hass, entry, "sensor", "chamber_temp_mygrillid")
@@ -441,11 +438,11 @@ async def test_smoker_temperature_ships_disabled(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The frame carries it; what it reads on a given grill is unverified."""
+    """The sensor is disabled, because we did not compare it with real hardware."""
     await mock_add_config_entry()
     assert hass.states.get("sensor.mygrill_smoker_temperature") is None
-    # Anchored: a sensor this model does have, so the absence above means
-    # disabled rather than a platform that never set up.
+    # Also check for a sensor that this model has. Then we know that the sensor
+    # above is disabled, and that the platform is set up.
     assert hass.states.get("sensor.mygrill_mpc") is not None
     registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id("sensor", DOMAIN, "smoker_temp_mygrillid")
@@ -460,7 +457,7 @@ async def test_smoker_temperature_reads_its_own_field(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Not a second name for the chamber: distinct bytes, distinct value."""
+    """The smoker and the chamber temperatures are two separate values."""
     entry = await mock_add_config_entry()
     entity_id = await enable_entity(hass, entry, "sensor", "smoker_temp_mygrillid")
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -473,7 +470,7 @@ async def test_smoker_temperature_reads_its_own_field(
     assert state is not None
     assert float(state.state) == 180.0
     assert state.attributes["unit_of_measurement"] == UnitOfTemperature.FAHRENHEIT
-    # The chamber is reading something else at the same moment.
+    # At the same time, the chamber has a different temperature.
     climate = hass.states.get("climate.mygrill_grill_temperature")
     assert climate is not None
     assert climate.attributes["current_temperature"] == 275.0
@@ -484,17 +481,16 @@ async def test_no_smoker_sensor_on_a_board_that_never_reports_one(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """26 of the 137 models decode no smoker field at all.
+    """There is no smoker sensor for the 26 of 137 models that do not report it.
 
-    Creating the entity anyway would leave it unknown for the life of the
-    entry -- the same shape as the startup-error sensor on these boards.
+    If the sensor existed, it would always be unknown.
     """
     await mock_add_config_entry()
     registry = er.async_get(hass)
     assert (
         registry.async_get_entity_id("sensor", DOMAIN, "smoker_temp_mygrillid") is None
     )
-    # Anchored, so this cannot pass by the platform not setting up.
+    # Also check that the platform is set up.
     assert (
         registry.async_get_entity_id("sensor", DOMAIN, "probe1_mygrillid") is not None
     )

@@ -1,128 +1,130 @@
 # Reviewing changes to ha-pitboss
 
-This integration is a thin Home Assistant shell over
-[pytboss](https://github.com/dknowles2/pytboss), which does all the protocol
-work and is pinned in `requirements.txt`. That repo has its own `REVIEW.md`
-describing the same boundary from the other side.
+This integration is a small Home Assistant layer on top of
+[pytboss](https://github.com/dknowles2/pytboss). pytboss does all the protocol
+work, and `requirements.txt` pins its version. That repo has its own
+`REVIEW.md`, which describes the same division of work.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the fork-and-PR mechanics. This
-document is about *where* a change belongs.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to fork the repo and open a PR.
+This document tells you *which repo* a change belongs in.
 
-## What lives here
+## What belongs here
 
-Home Assistant's half of the problem, and only that:
+Only the Home Assistant part:
 
 - The config and options flows (`config_flow.py`)
 - The update coordinator and its polling (`coordinator.py`)
-- Entity platforms — `climate`, `sensor`, `binary_sensor`, `switch`, `light`,
-  `number` — and their naming, units, device classes, and registry entries
+- The entity platforms (`climate`, `sensor`, `binary_sensor`, `switch`, `light`,
+  `number`) and their names, units, device classes, and registry entries
 - Translations
 
-## What does not
+## What does not belong here
 
-Frames, offsets, commands, control boards, and which models exist. If a change
-would still be correct with no Home Assistant in the picture, it belongs
-upstream in pytboss.
+The data format, the commands, the control boards, and the list of models. If a
+change would also be correct without Home Assistant, it belongs in pytboss.
 
 ## Deciding which repo a bug belongs to
 
 | Symptom | Repo |
 | --- | --- |
-| An entity is missing, misnamed, or in the wrong unit | here |
-| Setup UX, options flow, reauth, discovery text | here |
+| An entity is missing, has the wrong name, or has the wrong unit | here |
+| Setup steps, options flow, reauthentication, discovery text | here |
 | Polling frequency, availability, coordinator behaviour | here |
-| A grill can be discovered but not added | pytboss — definitions |
-| Temperatures wrong, doubled, or shifted by a constant | pytboss — board parsing |
-| A model is missing from the picker | pytboss — definitions |
+| A grill can be discovered but not added | pytboss (definitions) |
+| Temperatures are wrong, doubled, or different by a constant | pytboss (board parsing) |
+| A model is missing from the list | pytboss (definitions) |
 | A command does nothing | pytboss |
 
-The grill's own behaviour is never this repo's to fix.
+This repo cannot correct the behaviour of the grill itself.
 
-## The mistake to watch for
+## The mistake to look for
 
-**Never work around a protocol problem by remapping a control board here.**
+**Never correct a protocol problem by changing one control board name to another
+here.**
 
-This integration has made that mistake twice, and both are instructive because
-each one *appeared* to work:
+This mistake was made twice. Both times, the change *appeared* to work:
 
-- It carried `if control_board == "PBL2": control_board = "PBL3"` in
-  `config_flow.py`, because pytboss had no `PBL2` definitions. The grill became
-  selectable — and then reported nonsense in celsius, because `PBL3` applies a
-  fahrenheit-to-celsius conversion that `PBL2` has commented out. Setpoints
-  were converted twice: 225°F shown as 107. #315 removes it.
-- #258 proposed aliasing the BLE prefix `LBL` to the board `PBL` to make those
-  grills addable. `LBL` frames are three bytes shorter than `PBL` frames, so
-  every field after the missing one would have been read at the wrong offset.
-  Superseded by definitions work upstream.
+- `config_flow.py` contained `if control_board == "PBL2": control_board =
+  "PBL3"`, because pytboss had no `PBL2` definitions. Users could then select
+  the grill, but its Celsius temperatures were wrong. `PBL3` converts Fahrenheit
+  to Celsius, and `PBL2` does not. Setpoints were converted twice, so 225°F
+  showed as 107. #315 removes this code.
+- #258 proposed to use the board `PBL` for grills with the BLE prefix `LBL`, so
+  that users could add them. `LBL` frames are three bytes shorter than `PBL`
+  frames. Each field after the missing bytes would have been read from the wrong
+  position. New definitions in pytboss replaced this proposal.
 
-The tell is the same in both: a one-line change in the config flow that makes
-a model selectable without anything having learned to parse it. The board a
-grill advertises is a fact about the hardware. If it isn't supported, the fix
-is upstream.
+You can recognize this mistake in the same way each time. A one-line change in
+the config flow makes a model selectable, but no code was added to parse its
+data. The board that a grill advertises describes the real hardware. If the
+board is not supported, add support in pytboss.
 
-`control_board` comes from the device ID prefix:
+`control_board` comes from the prefix of the device ID:
 
 ```python
 control_board = self._device_id.split("-")[0]
 ```
 
-Pass it through rather than translating it. `pytboss.PitBoss` accepts
-`control_board=` for exactly this reason — several models ship on two board
-generations that do not parse identically, and omitting it takes the vendor's
-most recent board, which is not always the one in front of you. Note that
-manually entered device IDs may carry no prefix at all, so that path needs
-deciding rather than assuming.
+Use this value without changes. This is why `pytboss.PitBoss` accepts
+`control_board=`. Some models were sold with two generations of board that use
+different data formats. If you omit the argument, pytboss uses the vendor's most
+recent board, which can be the wrong one. A device ID that a user types can have
+no prefix. Decide what to do in that case, and do not assume a value.
 
 ## Generated files
 
-`docs/SUPPORTED_GRILLS.md` is produced by `scripts/generate_grill_docs.py` from
-whatever pytboss version is installed. Don't hand-edit it, and don't include it
-in a version-bump PR — `.github/workflows/update-grill-docs.yml` regenerates
-and commits it whenever the `pytboss==` pin in `requirements.txt` changes, and
-can also be run on demand via `workflow_dispatch`.
+`scripts/generate_grill_docs.py` makes `docs/SUPPORTED_GRILLS.md` from the
+installed pytboss version. Do not edit the file by hand, and do not include it
+in a version bump PR. `.github/workflows/update-grill-docs.yml` updates and
+commits it when the `pytboss==` pin in `requirements.txt` changes. You can also
+start that workflow manually with `workflow_dispatch`.
 
-That workflow pushes straight to `main`, which the `Main` ruleset would
-otherwise refuse — the failure looks like `GH013: Repository rule violations`.
-The bypass is granted to deploy keys rather than to the GitHub Actions app, so
-no workflow's `GITHUB_TOKEN` can reach `main`; the job clones with a
-write-enabled deploy key whose private half is an environment secret on the
-`docs` environment, restricted to `main`. Adding another write-enabled deploy
-key to this repo would silently inherit that bypass, since the rulesets API
-scopes it to deploy keys as a class rather than to one key.
+That workflow pushes directly to `main`. The `Main` ruleset normally rejects
+such a push with the error `GH013: Repository rule violations`. Deploy keys can
+bypass the ruleset, but the GitHub Actions app cannot. Thus the `GITHUB_TOKEN`
+of a workflow cannot push to `main`. The job clones the repo with a deploy key
+that has write access. The private key is a secret of the `docs` environment,
+and only `main` can use that environment.
 
-`manifest.json`'s version is kept in step by `sync-manifest-version.yml`.
+**Be careful when you add another deploy key with write access.** It can also
+bypass the ruleset, with no warning. The rulesets API gives the bypass to all
+deploy keys, not to one key.
+
+`release.yml` sets the `version` in `manifest.json` when a release is published.
+In the repo, it is always `0000.0.0`.
 
 ## Release versions
 
-Releases are CalVer, `YYYY.M.PATCH`, with the month not zero padded
-(`2026.8.1`). Release Drafter only understands SemVer: left alone it takes the
-last published release, treats the three components as major/minor/patch, and
-increments the patch — right within a month, and wrong from the first day of
-the next one, because nothing in the action advances the year or month.
+Releases use CalVer, with the format `YYYY.M.PATCH`. The month has no leading
+zero (`2026.8.1`). Release Drafter understands only SemVer. It reads the last
+published release as major/minor/patch and increases the patch number. That is
+correct during one month. It is wrong from the first day of the next month,
+because the action never changes the year or the month.
 
-`release-drafter.yml` therefore resolves the version itself, in
-`scripts/calver_version.py`, and passes it to the action's `version` input,
-which overrides the calculation. The period comes from today's date; the patch
-continues the last *published* release only when that release is in the same
-month, which is what keeps a draft's version stable as it accumulates changes
-instead of climbing on every push to `main`.
+Thus `release-drafter.yml` calculates the version with
+`scripts/calver_version.py`. It gives the result to the action in the `version`
+input, which replaces the action's own calculation. The year and month come from
+today's date. The patch number continues from the last *published* release only
+if that release is in the same month. Because of this, the version of a draft
+does not increase on each push to `main`.
 
-Nothing fails when this drifts. The draft is created, CI is green, and the
-stale month only surfaces when the release is published — the draft opened in
-August 2026 was still proposing `2026.8.2` in late November, three months after
-the month it names ended. If an open draft shows a month that has passed, the
-next push to `main` renames it; it does not need fixing by hand.
+No check fails when the version is wrong. The draft is created and CI passes.
+The wrong month is visible only when the release is published. For example, a
+draft from August 2026 still had the version `2026.8.2` in late November. If an
+open draft shows an old month, the next push to `main` corrects it. You do not
+have to change it by hand.
 
-The same workflow then has Claude rewrite the draft's description for grill
-owners, from the descriptions of the PRs in it, with Release Drafter's own list
-kept in a collapsed changelog underneath. It starts over on every run, so edits
-made to the draft by hand are lost at the next one: make them right before
-publishing. It needs the `CLAUDE_CODE_OAUTH_TOKEN` Actions secret; without it,
-or if Claude fails, the draft keeps the plain list.
+In the same workflow, Claude then writes a new description of the draft for
+grill owners. It uses the descriptions of the PRs in the release. The list from
+Release Drafter stays below it, in a collapsed changelog. Each run starts again
+from the beginning and removes changes that you made to the draft by hand. Make
+such changes immediately before you publish. This step needs the Actions secret
+`CLAUDE_CODE_OAUTH_TOKEN`. If the secret is missing, or if Claude fails, the
+draft keeps the simple list.
 
 ## Testing
 
-CI runs, and a PR should pass:
+CI runs these commands, and a PR must pass them:
 
 ```sh
 uv run pytest
@@ -130,60 +132,60 @@ uv run ruff check .
 uv run mypy .
 ```
 
-Run `mypy .` rather than `mypy custom_components/pitboss` — CI checks the whole
-tree, and errors in `tests/` are easy to miss otherwise.
+Run `mypy .`, not `mypy custom_components/pitboss`. CI checks all files, and the
+shorter command does not find errors in `tests/`.
 
-The suite may not run locally. `homeassistant.setup` needs the `bluetooth`
-component, which fails to start in some environments; the symptom is *every*
-test in a file failing on `bluetooth_adapters`, including ones untouched by the
-change. That is environmental, and CI is then the real check — but say so in
-the PR rather than implying the tests were run.
+The tests run on all systems, including macOS. `mock_bluetooth_adapter_history`
+in `tests/conftest.py` replaces the part of the `bluetooth` component that needs
+Linux. If *every* test in a file fails on `bluetooth_adapters`, including tests
+that you did not change, extend that fixture. Do not assume that the problem is
+your system.
 
-When a test asserts against pytboss data, confirm the assertion isn't vacuous
-by resolving the same values directly:
+When a test checks pytboss data, make sure that the test can fail. Print the
+same values directly:
 
 ```sh
 python -c "from pytboss import grills; print(sorted(g.name for g in grills.get_grills('PBL2')))"
 ```
 
-A test that only asserts "some models came back" passes whether or not the
-behaviour it names still exists. That is precisely how the `PBL2` workaround
-survived as long as it did.
+A test that checks only that "some models came back" also passes when the
+behaviour in its name no longer exists. This is why the `PBL2` mistake was not
+found for so long.
 
 ## Version bumps
 
-A pytboss release is what carries protocol fixes into this repo:
+Protocol corrections come to this repo in a pytboss release:
 
 1. pytboss is released.
-2. Bump the pin in **both** files, in its own PR, separate from any code that
-   depends on it:
+2. Change the pin in **both** files. Do this in a separate PR, without code that
+   needs the new version:
 
-   - `requirements.txt` — what CI installs.
-   - `custom_components/pitboss/manifest.json` — what Home Assistant installs
-     at runtime, in the `requirements` array.
+   - `requirements.txt` sets the version that CI installs.
+   - `custom_components/pitboss/manifest.json`, in the `requirements` array,
+     sets the version that Home Assistant installs for users.
 
-3. Merging that bump regenerates `docs/SUPPORTED_GRILLS.md` automatically.
+3. After you merge the PR, `docs/SUPPORTED_GRILLS.md` is updated automatically.
 
-**Both pins, every time.** They are the whole reason a version bump can go
-wrong. Bumping only `requirements.txt` leaves CI testing one version while
-users run another, and the gap is invisible until code uses something the
-older release does not have — then every check passes and the integration
-raises `AttributeError` at setup on real installs. That happened with 2026.8.2:
-`requirements.txt` moved, `manifest.json` did not, and PR #333 was written
-against a `Grill.has_mpc` that shipped users did not have.
+**Always change both pins.** If you change only `requirements.txt`, CI tests one
+version and users run another. You do not see the problem until the code uses
+something that the old release does not have. All checks then pass, but setup
+fails on users' systems with an `AttributeError`. This happened with 2026.8.2.
+`requirements.txt` was changed, but `manifest.json` was not. PR #333 then used
+`Grill.has_mpc`, which users did not have.
 
-Dependabot only opens the `requirements.txt` half, so its PRs need the
-manifest edited in before merging. When reviewing any bump, diff the two
-values against each other rather than reading either alone:
+Dependabot changes only `requirements.txt`. On its PRs,
+`sync-manifest-version.yml` then commits the same version to `manifest.json`. The
+workflow does not run on other PRs. When you review a version bump, always
+compare the two values with each other:
 
 ```sh
 grep pytboss requirements.txt custom_components/pitboss/manifest.json
 ```
 
-If a change here needs a pytboss version that isn't released yet, say so in the
-PR and merge in order — stacked PRs that depend on an unreleased library will
-fail CI in a way that looks like the change is broken.
+If a change here needs a pytboss version that is not released yet, write that in
+the PR, and merge the PRs in order. Until the release, CI fails on the PR, and
+the failure looks like an error in the change.
 
-The same ordering applies to a merged-but-unreleased pytboss change: a PR that
-reads a new attribute is blocked on the release *and* on the bump landing
-first, and neither CI nor GitHub can express that. Say it in the PR.
+The same applies when a pytboss change is merged but not released. A PR that
+uses a new attribute must wait for the release *and* for the version bump. CI
+and GitHub cannot show this dependency, so write it in the PR.

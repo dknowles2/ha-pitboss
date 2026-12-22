@@ -123,14 +123,14 @@ async def test_async_update_data_success(
 async def test_async_update_data_keeps_fields_missing_from_a_partial_frame(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """A read between the two frames must not blank the other half."""
+    """A read that returns only one frame keeps the values of the other."""
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = True
 
     mock_pitboss.get_state.return_value = {"grillTemp": 225, "moduleIsOn": True}
     coordinator.async_set_updated_data(await coordinator._async_update_data())
 
-    # Only the status frame came back this time.
+    # This time, only the status frame came back.
     mock_pitboss.get_state.return_value = {"moduleIsOn": False}
     data = await coordinator._async_update_data()
     assert data == {"grillTemp": 225, "moduleIsOn": False}
@@ -139,14 +139,14 @@ async def test_async_update_data_keeps_fields_missing_from_a_partial_frame(
 async def test_async_update_data_lets_null_readings_through(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """A key present with no value is a real reading, not a missing frame."""
+    """A key with a null value is a real reading, not a missing frame."""
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = True
 
     mock_pitboss.get_state.return_value = {"p1Temp": 70}
     coordinator.async_set_updated_data(await coordinator._async_update_data())
 
-    # The probe was unplugged: pytboss reports the key as None.
+    # The probe was unplugged. pytboss reports the key as None.
     mock_pitboss.get_state.return_value = {"p1Temp": None}
     data = await coordinator._async_update_data()
     assert data == {"p1Temp": None}
@@ -155,7 +155,7 @@ async def test_async_update_data_lets_null_readings_through(
 async def test_on_state_update_merges_onto_previous_data(
     coordinator: PitBossDataUpdateCoordinator,
 ) -> None:
-    """Pushed updates are merged too, and never stored by reference."""
+    """Pushed updates are also merged, and the coordinator stores a copy."""
     pushed: StateDict = {"grillTemp": 225, "moduleIsOn": True}
     await coordinator._on_state_update(pushed)
     assert coordinator.data is not pushed
@@ -167,13 +167,12 @@ async def test_on_state_update_merges_onto_previous_data(
 async def test_a_poll_reconnects_a_transport_with_no_reconnect_of_its_own(
     hass: HomeAssistant, mock_pitboss: Mock
 ) -> None:
-    """The local HTTP transport recovers only by being spoken to.
+    """A poll connects the local HTTP transport again.
 
-    It marks itself disconnected when a request fails, and its recovery is
-    the next request -- which never came, because every cycle refused to
-    talk to a transport reporting disconnected. One blip stranded the
-    integration until a reload, on the one transport that has no other
-    reconnect path.
+    The transport is disconnected after a failed request, and only a new
+    request connects it again. Before the correction, each poll stopped because
+    the transport was disconnected. One failure then stopped the integration
+    until a reload.
     """
     coordinator = PitBossDataUpdateCoordinator(
         hass, DeviceInfo(), mock_pitboss, reconnect_on_poll=True
@@ -194,9 +193,10 @@ async def test_a_poll_reconnects_a_transport_with_no_reconnect_of_its_own(
 @pytest.mark.parametrize(
     "raised",
     [
-        # Still nothing there; an HTTP-auth build turning the probe away;
-        # something at the address answering with non-JSON. All reachable
-        # from `HttpConnection.connect()`, and none is reauth's to fix.
+        # There are three cases: nothing answers, a grill with HTTP
+        # authentication refuses the connection, or a device answers with data
+        # that is not JSON. `HttpConnection.connect()` can raise all of them. A
+        # reauth flow cannot correct them.
         NotConnectedError("still nothing there"),
         Unauthorized("Unauthorized", 401),
         RPCError("Expected a JSON object, got str"),
@@ -205,7 +205,7 @@ async def test_a_poll_reconnects_a_transport_with_no_reconnect_of_its_own(
 async def test_a_failed_reconnect_is_a_failed_cycle_not_a_crash(
     hass: HomeAssistant, mock_pitboss: Mock, raised: Exception
 ) -> None:
-    """Whatever the probe fails with, the cycle fails cleanly."""
+    """Each error from `connect()` gives a failed poll, not an unexpected error."""
     coordinator = PitBossDataUpdateCoordinator(
         hass, DeviceInfo(), mock_pitboss, reconnect_on_poll=True
     )
@@ -220,12 +220,11 @@ async def test_a_failed_reconnect_is_a_failed_cycle_not_a_crash(
 async def test_transports_that_reconnect_themselves_still_fail_fast(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """Without the opt-in, a disconnected transport is not spoken to.
+    """Without `reconnect_on_poll`, a poll does not call `connect()`.
 
-    Bluetooth is reconnected by the discovery callback and the websocket by
-    its own loop; calling `connect()` on those from here is not safe on the
-    pinned pytboss (a websocket mid-backoff would start a second receive
-    loop).
+    The discovery callback connects Bluetooth again, and the websocket has its
+    own loop. With old versions of pytboss, a call from here could start a
+    second receive loop on the websocket.
     """
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = False
@@ -238,11 +237,10 @@ async def test_transports_that_reconnect_themselves_still_fail_fast(
 async def test_a_ping_timeout_is_reported_as_a_failed_update(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """`send_command` raises `TimeoutError` when no reply arrives.
+    """A `TimeoutError` from `send_command` gives a failed poll.
 
-    That is the ordinary outcome for a grill that is off behind a socket
-    which is still open, so it must not reach Home Assistant's generic
-    handler as an unexpected error.
+    This error is normal for a grill that is off while the socket is still
+    open. Home Assistant must not report it as an unexpected error.
     """
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = True
@@ -255,14 +253,12 @@ async def test_a_ping_timeout_is_reported_as_a_failed_update(
 async def test_repeated_failures_back_the_poll_interval_off(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """The interval was otherwise whatever the last success set.
+    """Two failures in sequence change the poll interval to the standby interval.
 
-    On the cloud relay the socket outlives the grill, so a grill switched
-    off keeps failing at the active cadence -- a ten-second ping in flight
-    for as long as it is off. One failure keeps the interval: it is as
-    likely a mid-cook hiccup as a grill gone away, and backing off on it
-    turned a lost ten-second poll into a sixty-second gap exactly when
-    freshness matters most. A pattern of them backs off.
+    The last good poll sets the interval. On the cloud relay, the socket stays
+    open when the grill goes off, and we would continue to ping it every ten
+    seconds. One failure does not change the interval. It is frequently a short
+    problem during a cook, and a lost 10 s poll would become a 60 s gap.
     """
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = True
@@ -282,10 +278,10 @@ async def test_repeated_failures_back_the_poll_interval_off(
 async def test_a_success_resets_the_failure_pattern(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """Isolated failures never accumulate into a backoff.
+    """Separate failures do not change the poll interval.
 
-    Only consecutive ones make the pattern; a success in between means the
-    grill is there and the cadence should stay whatever its state asks for.
+    Only failures in sequence count. A good poll between them shows that the
+    grill is there.
     """
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = True
@@ -309,15 +305,15 @@ async def test_a_success_resets_the_failure_pattern(
 async def test_a_restored_target_is_seeded_in_the_grills_current_unit(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """Captured as 74 while the grill spoke Celsius, seeded after a flip.
+    """A target from a Celsius grill is correct after a change to Fahrenheit.
 
-    The held value is unit-fixed (Fahrenheit, like the grill's own store),
-    so it seeds as 165 F -- not as a raw 74 reinterpreted in the new unit.
+    We hold the target in Fahrenheit, as the grill's own store does. A target
+    of 74 °C must go to the grill as 165 °F, not as 74 °F.
     """
     coordinator.async_set_updated_data(StateDict(isFahrenheit=False))
     coordinator.note_restored_target(2, 74)
 
-    # The panel is flipped to Fahrenheit before the grill is lit.
+    # The user changes the panel to Fahrenheit before the grill is lit.
     coordinator.async_set_updated_data(StateDict(isFahrenheit=True))
     assert coordinator.probe_target(2) == 165
 
@@ -331,12 +327,11 @@ async def test_a_restored_target_is_seeded_in_the_grills_current_unit(
 async def test_a_target_at_the_minimum_is_no_target(
     coordinator: PitBossDataUpdateCoordinator,
 ) -> None:
-    """The board reports its floor for a probe it is not working to.
+    """The board's minimum value means "no target".
 
-    Observed on a PBL: probe 1 read 50 F with nothing set, and the real
-    value the moment one was. Left alone, target-reached fired for any
-    probe warmer than 50 F -- which is every probe in a room, so plugging
-    one into a cold grill lit the sensor.
+    A PBL board reported 50 °F for probe 1 until a target was set. Before the
+    correction, target-reached was on for each probe warmer than 50 °F, so it
+    came on when the user plugged a probe into a cold grill.
     """
     coordinator.async_set_updated_data(StateDict(isFahrenheit=True, p1Target=50))
     assert coordinator.probe_target(1) is None
@@ -348,7 +343,7 @@ async def test_a_target_at_the_minimum_is_no_target(
 async def test_the_minimum_is_recognised_in_celsius_too(
     coordinator: PitBossDataUpdateCoordinator,
 ) -> None:
-    """50 F is 10 C, and the board reports whichever unit it is set to."""
+    """50 °F is 10 °C, and the board reports the value in its own unit."""
     coordinator.async_set_updated_data(StateDict(isFahrenheit=False, p1Target=10))
     assert coordinator.probe_target(1) is None
 
@@ -359,7 +354,7 @@ async def test_the_minimum_is_recognised_in_celsius_too(
 async def test_the_minimum_is_dropped_from_every_source(
     coordinator: PitBossDataUpdateCoordinator,
 ) -> None:
-    """Not only the board's own report: held and restored values too."""
+    """The rule also applies to values that we hold or restore."""
     coordinator.async_set_updated_data(StateDict(isFahrenheit=True))
     coordinator.probe_targets[2] = 50
     assert coordinator.probe_target(2) is None
@@ -372,7 +367,7 @@ async def test_the_minimum_is_dropped_from_every_source(
 async def test_a_restored_minimum_is_not_seeded_to_the_grill(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """Seeding one would write the board's own placeholder back to it."""
+    """Do not write the "no target" value to the grill."""
     coordinator.async_set_updated_data(StateDict(isFahrenheit=True))
     coordinator.note_restored_target(2, 50)
     coordinator.note_restored_target(3, 165)
@@ -388,15 +383,13 @@ async def test_a_restored_minimum_is_not_seeded_to_the_grill(
 async def test_held_probe_targets_follow_a_unit_flip(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """A unit change arriving by push converts the held targets with it.
+    """A unit change in a pushed update converts the probe targets.
 
-    `probe_targets` holds grill-unit values and only the poll refreshes it,
-    so a flip pushed between polls left the old-unit numbers in place for up
-    to a poll interval: a target number showed 74 labeled Fahrenheit, and
-    target-reached compared a 140 F probe against a 74 held from Celsius --
-    firing for a probe that was 14 degrees C short. Only probes whose target
-    is not board-reported are exposed, which is why this reads probe 2 with
-    no `p2Target` in the state.
+    Only a poll reads `probe_targets` again. Before the correction, the old
+    numbers stayed with the new unit until the next poll. A target of 74 °C
+    became 74 °F. A probe at 140 °F was then above its target, although it was
+    14 °C too low. This affects only probes whose target the board does not
+    report, so the test uses probe 2 without `p2Target`.
     """
     coordinator.async_set_updated_data(StateDict(isFahrenheit=False, moduleIsOn=True))
     coordinator.probe_targets[2] = 74
@@ -404,7 +397,7 @@ async def test_held_probe_targets_follow_a_unit_flip(
     coordinator.async_set_updated_data(StateDict(isFahrenheit=True, moduleIsOn=True))
     assert coordinator.probe_target(2) == 165
 
-    # And back, in case the flip was a mistake being corrected.
+    # Change the unit back, as a user does after a mistake.
     coordinator.async_set_updated_data(StateDict(isFahrenheit=False, moduleIsOn=True))
     assert coordinator.probe_target(2) == 74
 
@@ -412,7 +405,7 @@ async def test_held_probe_targets_follow_a_unit_flip(
 async def test_a_unit_flip_arriving_by_poll(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """The poll re-reads the targets from the grill, already in the new unit."""
+    """The poll reads the targets again, and they are already in the new unit."""
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = True
 
@@ -430,7 +423,7 @@ async def test_a_unit_flip_arriving_by_poll(
 
 @pytest.fixture
 def clock() -> Generator[list[float]]:
-    """The coordinator's `monotonic`, advanced by assigning to `clock[0]`."""
+    """Replace `monotonic` in the coordinator. Set `clock[0]` to change the time."""
     now = [1000.0]
     with patch(
         "custom_components.pitboss.coordinator.monotonic", side_effect=lambda: now[0]
@@ -442,7 +435,7 @@ def clock() -> Generator[list[float]]:
 def working(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> PitBossDataUpdateCoordinator:
-    """A coordinator that has already had a good poll."""
+    """Return a coordinator that has already had a good poll."""
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = True
     coordinator.async_set_updated_data(StateDict(moduleIsOn=True))
@@ -452,12 +445,12 @@ def working(
 async def test_a_first_401_on_a_working_grill_is_a_failed_cycle(
     working: PitBossDataUpdateCoordinator, mock_pitboss: Mock, clock: list[float]
 ) -> None:
-    """A grill that restarts rejects the right password for up to a minute.
+    """Short password rejections after a restart do not start a reauth flow.
 
-    pytboss builds the key from the grill's uptime and caches that uptime,
-    so a restart makes the cached value wrong until it is re-read. Reauth
-    stops polling outright, so answering the first 401 with it left a
-    working grill offline until someone re-entered the same password (#463).
+    pytboss makes the key from the grill's uptime and keeps that uptime for
+    some time. After a restart, the uptime is wrong until pytboss reads it
+    again. A reauth flow stops all polls, so a grill that worked stayed offline
+    until the user entered the same password (#463).
     """
     mock_pitboss.get_state.side_effect = Unauthorized("Unauthorized", 401)
 
@@ -483,7 +476,7 @@ async def test_a_401_that_outlasts_the_grace_asks_for_the_password(
 async def test_a_good_poll_restarts_the_grace(
     working: PitBossDataUpdateCoordinator, mock_pitboss: Mock, clock: list[float]
 ) -> None:
-    """Separate blips are separate blips, not one long rejection."""
+    """A good poll between two rejections starts the time again."""
     rejected = Unauthorized("Unauthorized", 401)
     mock_pitboss.get_state.side_effect = rejected
     with pytest.raises(UpdateFailed):
@@ -503,11 +496,11 @@ async def test_a_good_poll_restarts_the_grace(
 async def test_a_401_before_any_good_poll_asks_at_once(
     coordinator: PitBossDataUpdateCoordinator, mock_pitboss: Mock
 ) -> None:
-    """No grace for a grill that has never answered this coordinator.
+    """A grill that never answered this coordinator gets no extra time.
 
-    Its uptime was read moments ago, so a stale one cannot be the cause --
-    and setup has no grace to give anyway: a failed first refresh retries
-    setup with a new coordinator, which would start the clock over forever.
+    Its uptime was read a short time ago, so an old uptime cannot be the cause.
+    Also, a failed first refresh makes a new coordinator, and the time would
+    start again without end.
     """
     coordinator._api_started = True
     mock_pitboss.is_connected.return_value = True

@@ -8,32 +8,34 @@ LOGGER: Logger = getLogger(__package__)
 NAME = "PitBoss"
 DOMAIN = "pitboss"
 MANUFACTURER = NAME
-# How often the coordinator polls, depending on what the grill is doing.
+# Time between polls. It depends on the state of the grill.
 #
-# Nothing interesting changes on a grill sitting in standby, and each cycle
-# costs several round trips -- but once it is lit, temperatures move and the
-# delay is what the user actually feels. Against the flat 30s these replace,
-# an idle day halves its requests and even a four-hour cook makes slightly
-# fewer of them overall.
+# In standby, very little changes, and each poll needs several requests. When
+# the grill is on, the temperatures change and the user sees each delay.
+# Before, the interval was always 30 s. These two values halve the requests on
+# a day when the grill is not used. A four-hour cook also uses slightly fewer
+# requests in total.
 #
-# Constants rather than options because this integration has no options flow
-# yet. They are the two values that would become fields when it grows one.
+# These values are constants. They are not in the options flow.
 ACTIVE_SCAN_INTERVAL = timedelta(seconds=10)
 STANDBY_SCAN_INTERVAL = timedelta(seconds=60)
-# Consecutive failed cycles before the poll interval backs off. One failure
-# is as likely a mid-cook hiccup as a grill gone away, and backing off on it
-# turns a lost ten-second poll into a sixty-second gap in the one situation
-# where freshness matters most. Two in a row is a pattern.
+# Number of failed polls in sequence before the poll interval becomes longer.
+# One failure is frequently a short problem during a cook. If we slowed down
+# after one failure, a lost 10 s poll would become a 60 s gap while the grill
+# is in use.
 FAILURES_BEFORE_BACKOFF = 2
-# Seconds a grill that was working may go on rejecting the password before
-# the integration stops polling and asks for a new one. A 401 does not always
-# mean the password changed: pytboss folds the grill's uptime into the key it
-# sends, and caches that uptime for 60 seconds, so a grill that restarts gets
-# keys built from a stale uptime until the cache expires -- every one of them
-# rejected, with the right password. This has to outlast that cache with room
-# for a backed-off poll, or a reboot is indistinguishable from a new password.
+# Maximum time, in seconds, that a grill can reject the password before the
+# integration stops the polls and asks for a new password. This applies only to
+# a grill that worked before.
+#
+# A 401 error does not always mean that the password changed. pytboss uses the
+# grill's uptime to make the key that it sends, and keeps that uptime for 60 s.
+# After a grill restarts, the stored uptime is wrong and the grill rejects each
+# key, although the password is correct. This time must be longer than those 60
+# s plus one slow poll. If it is not, a restart looks the same as a new
+# password.
 AUTH_FAILURE_GRACE = 180.0
-# Diagnostics change slowly; no need to read them at the poll rate.
+# Diagnostic values change slowly. Do not read them on each poll.
 SYS_INFO_INTERVAL = 60.0
 PROTOCOL_WSS = "wss"
 PROTOCOL_BLE = "ble"
@@ -44,27 +46,29 @@ DEFAULT_PROBE_MIN_TEMP = 50
 DEFAULT_PROBE_MAX_TEMP = 250
 DEFAULT_PROBE_FAHRENHEIT_STEP = 1
 DEFAULT_PROBE_CELSIUS_STEP = 1
-# How far a grill setpoint control moves per press. Coarser than the list the
-# board actually honours in places, which is why every set is snapped through
-# `PitBossDataUpdateCoordinator.snap_setpoint` rather than sent as dialled --
-# these only keep a slider's own increments close to the real ones.
+# The change in setpoint for each press of the control. In some ranges the
+# board accepts smaller steps than this.
+# `PitBossDataUpdateCoordinator.snap_setpoint` always rounds the value to one
+# that the board accepts. These constants only keep the steps of the slider
+# near the real ones.
 GRILL_FAHRENHEIT_STEP = 5
 GRILL_CELSIUS_STEP = 1
 
 
 def probe_label(has_mpc: bool, probe_number: int) -> str:
-    """The label the vendor's own app prints next to a probe port.
+    """Return the label that the vendor's app shows for a probe port.
 
-    Taken from `getProbeLabel` in the Pit Boss Android app (2.10.3), not
-    inferred: on a grill with a control port, protocol probe 1 is that port
-    and the rest keep their protocol number.
+    This logic comes from `getProbeLabel` in the Pit Boss Android app (2.10.3).
+    On a grill with a control port, probe 1 is that port. The other probes keep
+    their protocol number.
 
-    The app's `isMpcProbe(n, settings)` is `settings.hasMpc === true &&
-    n === 1`, so probe 1 -- and only probe 1 -- is the control probe. Its
-    label is `mpcType.toUpperCase()`, defaulting to `MPC`. Every other probe
-    falls through to `"P" + n`, which is why the numbering does not shift.
+    The app's `isMpcProbe(n, settings)` is `settings.hasMpc === true && n ===
+    1`, so only probe 1 is the control probe. Its label is
+    `mpcType.toUpperCase()`, and the default is `MPC`. The label of each other
+    probe is `"P" + n`, so the numbers do not change.
 
-    Grills without a control port keep the name they have today.
+    Grills without a control port use the labels "Probe 1", "Probe 2" and so
+    on.
     """
     if not has_mpc:
         return f"Probe {probe_number}"
@@ -72,11 +76,12 @@ def probe_label(has_mpc: bool, probe_number: int) -> str:
 
 
 MCU_SETTLE_SECONDS = 6
-"""Seconds to show a value we asked for before believing the grill again.
+"""Seconds to show a requested value before we use the grill's value again.
 
-The board wipes its cached status the moment it forwards a command to the
-MCU, so the next poll still carries the old value and an entity that read it
-straight back would appear to snap to the previous setting."""
+The board clears its stored status when it sends a command to the grill's main
+controller (MCU). The next poll can still contain the old value. If an entity
+showed that value, it would appear to go back to the previous setting.
+"""
 
-# Remote start is off unless the user turns it on in the integration options.
+# Remote start is off until the user enables it in the integration options.
 CONF_ENABLE_REMOTE_START = "enable_remote_start"

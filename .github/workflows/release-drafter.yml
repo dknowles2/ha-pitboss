@@ -4,24 +4,24 @@ name: Release Drafter
   push:
     branches:
       - main
-  # Roll the draft version over on the 1st of each month even if nothing merges.
+  # Change the draft to the new month on the 1st, even if nothing was merged.
   schedule:
     - cron: "5 6 1 * *"
   workflow_dispatch:
 
 permissions: {}
 
-# Every run redrafts from scratch, so runs must not overlap: an older one
-# finishing last would put stale notes over newer ones. A run still waiting is
-# replaced by the next, which covers its changes too.
+# Each run makes the draft again from the start, so two runs must not overlap.
+# If an older run finished last, it would replace new notes with old ones. A
+# new run replaces a run that is waiting, and includes its changes.
 concurrency:
   group: release-drafter
 
 jobs:
   update_release_draft:
     runs-on: ubuntu-latest
-    # `pull-requests: read` is enough only because release-drafter.yml
-    # configures no autolabeler; adding one needs write here.
+    # `pull-requests: read` is sufficient because release-drafter.yml has no
+    # autolabeler. If you add one, change this to write.
     permissions:
       contents: write
       pull-requests: read
@@ -35,19 +35,20 @@ jobs:
         with:
           python-version-file: ".python-version"
 
-      # Release Drafter derives the version by incrementing the last published
-      # release as if it were SemVer, which never advances the year or month of
-      # this repo's YYYY.M.PATCH scheme. Resolve the version here instead and
-      # hand it to the action's `version` input, which overrides that.
+      # Release Drafter reads the last release as SemVer and increases the
+      # patch number. It never changes the year or the month of our
+      # YYYY.M.PATCH versions. Thus we calculate the version here and give it
+      # to the action in the `version` input, which replaces its own
+      # calculation.
       - name: Resolve CalVer version
         id: calver
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # The release marked latest: published, and not a prerelease, which
-          # is the same release the action resolves changes against. Absent on
-          # a repo with no releases yet, hence the fallback to empty.
+          # This is the release marked latest. It is published and is not a
+          # prerelease. The action uses the same release to find the changes. A
+          # new repo has no releases, so an empty value is permitted.
           last="$(gh release view --json tagName --jq .tagName || true)"
           version="$(python scripts/calver_version.py --last-release "${last}")"
           echo "Last published release: ${last:-none}"
@@ -61,12 +62,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Rewrites Release Drafter's list of PR titles for the people who read it.
-  # If this fails, the draft simply keeps that list.
+  # Rewrites the list of PR titles from Release Drafter for the users. If this
+  # job fails, the draft keeps that list.
   #
-  # PR descriptions are written by anyone who opens a PR, so Claude only ever
-  # runs here, where the token is read-only. The text it returns is the sole
-  # thing that reaches the job that can write.
+  # Any person can open a PR and write its description. Thus Claude runs only
+  # in this job, where the token is read-only. Only the text that Claude
+  # returns goes to the job that can write.
   write_notes:
     needs: update_release_draft
     runs-on: ubuntu-latest
@@ -94,8 +95,8 @@ jobs:
             exit 0
           fi
 
-          # Each entry reads `* Title (#123) @author`, or `[@app[bot]](url)`
-          # in place of the author when a bot opened it.
+          # Each entry has the format `* Title (#123) @author`. If a bot opened
+          # the PR, the author is `[@app[bot]](url)`.
           numbers="$(grep -oE '\(#[0-9]+\) \[?@' <<<"${NOTES}" | grep -oE '[0-9]+' | sort -nu || true)"
           if [[ -z "${numbers}" ]]; then
             echo "::notice::The draft lists no pull requests; nothing to rewrite."
@@ -104,8 +105,8 @@ jobs:
 
           mkdir release-input
           printf '%s\n' "${NOTES}" >release-input/generated-notes.md
-          # Dependabot descriptions are pages of upstream changelog, so only
-          # the title is kept.
+          # A Dependabot description contains many pages of changelog from
+          # other projects, so keep only the title.
           for number in ${numbers}; do
             gh pr view "${number}" --json number,title,author,labels,body
           done | jq -s 'map({
@@ -114,14 +115,14 @@ jobs:
             labels: [.labels[].name],
             body: (if .author.is_bot then "" else .body end)
           })' >release-input/pull-requests.json
-          # The last published release, as an example of the house style.
+          # The last published release is an example of the style to use.
           gh release view --json body --jq .body >release-input/previous-release.md || true
           echo "ready=true" >>"${GITHUB_OUTPUT}"
 
       - name: Write the notes with Claude
         id: claude
         if: steps.gather.outputs.ready == 'true'
-        # The base action, because claude-code-action itself refuses to run on
+        # Use the base action, because claude-code-action does not run on
         # `push`.
         uses: anthropics/claude-code-action/base-action@v1
         with:
@@ -160,7 +161,8 @@ jobs:
             Claim only what the pull requests or the code support, and do not
             pad a small release. Do not add a title or a list of all changes;
             the full changelog is appended for you. Use GitHub markdown.
-          # No Bash, no writes, and reads are confined to the checkout.
+          # Claude cannot use Bash or write files, and can read only the
+          # checkout.
           claude_args: |
             --model sonnet
             --max-turns 30
@@ -185,8 +187,8 @@ jobs:
           RESULT: ${{ needs.write_notes.outputs.result }}
         run: |
           set -euo pipefail
-          # It may have been published while Claude was writing, and what was
-          # published is what someone chose to publish.
+          # A person can publish the release while Claude writes. In that case,
+          # do not change it.
           if [[ "$(gh api "repos/${GH_REPO}/releases/${RELEASE_ID}" --jq .draft)" != "true" ]]; then
             echo "::notice::The release is no longer a draft; leaving it alone."
             exit 0

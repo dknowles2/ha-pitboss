@@ -39,8 +39,8 @@ async def test_reports_the_unit_the_grill_is_in(
     assert state is not None
     assert state.state == "°C"
 
-    # A state without the flag -- a status frame alone -- reads as the
-    # default the command path uses, Fahrenheit, not Celsius.
+    # A state that contains only a status frame has no flag. The entity then
+    # uses Fahrenheit, which is also the default when we send commands.
     coordinator.async_set_updated_data({"moduleIsOn": True})
     await hass.async_block_till_done()
     state = hass.states.get("select.mygrill_grill_temperature_unit")
@@ -72,10 +72,10 @@ async def test_the_choice_holds_until_the_grill_confirms(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The board clears its cached status when it forwards a command.
+    """The entity holds the requested unit until the grill confirms it.
 
-    So the next poll still carries the old unit, and without holding the
-    pending choice the UI would appear to snap back.
+    The board clears its stored status when it sends a command. The next poll
+    still contains the old unit, and the selection would appear to go back.
     """
     entry = await mock_add_config_entry()
     coordinator = hass.data[DOMAIN][entry.entry_id]
@@ -92,14 +92,15 @@ async def test_the_choice_holds_until_the_grill_confirms(
     assert state is not None
     assert state.state == "°C"
 
-    # A poll still reporting the old unit must not undo the choice.
+    # A poll that still reports the old unit must not change the selection.
     coordinator.async_set_updated_data({"isFahrenheit": True})
     await hass.async_block_till_done()
     state = hass.states.get("select.mygrill_grill_temperature_unit")
     assert state is not None
     assert state.state == "°C"
 
-    # Once the grill agrees, the pending value is dropped and it follows again.
+    # After the grill confirms the unit, the entity shows the grill's value
+    # again.
     coordinator.async_set_updated_data({"isFahrenheit": False})
     await hass.async_block_till_done()
     coordinator.async_set_updated_data({"isFahrenheit": True})
@@ -139,10 +140,10 @@ async def test_the_choice_is_dropped_if_the_grill_never_takes_it(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """One settle window is all the pending value is for.
+    """The entity shows the requested unit for one settle period only.
 
-    A command the grill accepts but does not apply would otherwise leave the
-    entity asserting a unit the grill will never report, for its whole life.
+    The grill can accept a command but not apply it. Without this limit, the
+    entity would always show a unit that the grill does not use.
     """
     entry = await mock_add_config_entry()
     coordinator = hass.data[DOMAIN][entry.entry_id]
@@ -159,7 +160,7 @@ async def test_the_choice_is_dropped_if_the_grill_never_takes_it(
     assert state is not None
     assert state.state == "°C"
 
-    # The grill keeps reporting the old unit past the settle window.
+    # The grill still reports the old unit after the settle period.
     async_fire_time_changed(
         hass, dt_util.utcnow() + timedelta(seconds=MCU_SETTLE_SECONDS + 1)
     )
@@ -176,11 +177,11 @@ async def test_selections_do_not_pile_up_timers(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Each selection replaces the settle timer rather than adding one.
+    """Each selection replaces the settle timer, and does not add one.
 
-    `async_on_remove` only appends, so registering per selection would grow
-    the entity's removal list for its lifetime, and every window would fire
-    once per selection made inside it.
+    `async_on_remove` only adds to a list. If each selection added a callback,
+    the list would grow for as long as the entity exists, and each timer would
+    run.
     """
     entry = await mock_add_config_entry()
     coordinator = hass.data[DOMAIN][entry.entry_id]

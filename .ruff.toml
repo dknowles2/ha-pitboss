@@ -1,33 +1,32 @@
 # Ruff configuration.
 #
-# This repo keeps per-tool config in its own file -- see mypy.ini and
-# pytest.ini -- and has no pyproject.toml. Adding one only to hold these two
-# settings would also make uv treat the repo as a buildable project, which it
-# is not.
+# Each tool in this repo has its own configuration file (see mypy.ini and
+# pytest.ini). There is no pyproject.toml. If we added one for these two
+# settings, uv would read the repo as a project that it can build, which is not
+# correct.
 #
-# `line-length` is what `ruff format` wraps to, so CI and a local run have to
-# agree on it.
+# `line-length` is the line length that `ruff format` uses. CI and local runs
+# must use the same value.
 #
-# `target-version` is the OLDEST Python this integration has to run on, which
-# is not necessarily the one it is developed and tested on. hacs.json admits
-# Home Assistant 2026.11.0, which itself requires Python 3.14.2, so the floor
-# and CI (which reads .python-version) now agree.
+# `target-version` is the OLDEST Python version that must run this integration.
+# It can be different from the version that we use for development and tests.
+# hacs.json permits Home Assistant 2026.11.0, which needs Python 3.14.2. CI
+# reads .python-version, and now uses the same Python version.
 #
-# It is left at py312 anyway. Raising it buys nothing -- no module here needs
-# syntax newer than 3.12 -- while it is the single change that reopens the
-# hazard below, and it would have to be lowered again the moment hacs.json
-# admits an older Home Assistant.
+# Keep the value at py312. A higher value has no advantage, because no module
+# here needs syntax newer than 3.12. It would also cause the problem below
+# again, and we would have to decrease it if hacs.json permitted an older Home
+# Assistant.
 #
-# Set to 3.14 this was actively dangerous rather than merely imprecise:
-# `ruff format` rewrote `except (A, B):` into PEP 758's `except A, B:`, which
-# is a SyntaxError before 3.14. A formatter run could therefore produce a
-# module that fails to import for most users while every check stayed green,
-# and a config_flow that cannot import breaks setup for every protocol. This
-# nearly shipped once -- see #371.
+# The value 3.14 caused a dangerous problem. `ruff format` changed `except (A,
+# B):` to `except A, B:` (PEP 758), which is a SyntaxError before Python 3.14.
+# Thus the formatter could make a module that most users cannot import,
+# although all checks passed. If config_flow cannot be imported, users cannot
+# set up any grill. This was almost released once. See #371.
 line-length    = 88
 target-version = "py312"
 
-# Deliberately no `[lint] select`: ruff 0.16's default rule set is much wider
-# than the `E4, E7, E9, F` the docs describe -- it includes BLE, B, S and
-# ASYNC among others, which is why `# noqa: BLE001` appears in this tree at
-# all. Naming a narrower set here would silently switch rules off.
+# There is intentionally no `[lint] select` here. The default rules of ruff
+# 0.16 include more than the `E4, E7, E9, F` in its documentation. For example,
+# they include BLE, B, S and ASYNC, which is why this repo contains `# noqa:
+# BLE001`. A shorter list here would disable rules with no warning.

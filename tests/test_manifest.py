@@ -1,4 +1,4 @@
-"""The manifest's discovery matchers must track the pytboss catalogue."""
+"""Check that the Bluetooth matchers in the manifest agree with pytboss."""
 
 import json
 import pathlib
@@ -14,21 +14,22 @@ MANIFEST = (
 
 
 def _supported_boards() -> set[str]:
-    """Board names with at least one model the config flow would offer.
+    """Return the boards that have one or more models in the config flow.
 
-    Enumerated through the private catalogue because nothing public lists
-    board names; `get_grills()` with no filter yields one entry per model,
-    which hides the older board of every dual-board pair.
+    This uses a private pytboss object, because no public function lists the
+    board names. `get_grills()` with no filter returns one item for each model,
+    and does not show the older board of a model that has two.
     """
     names = {grill["control_board"]["name"] for grill in grills._get_grills().values()}
     return {name for name in names if any(grills.get_grills(control_board=name))}
 
 
 def test_bluetooth_matchers_track_the_catalogue() -> None:
-    """Both drift directions have shipped: a matcher for a board whose only
-    model is unsupported walked users into an unknown_grill dead end, and
-    five supported boards had no matcher at all, so those grills were never
-    discovered. This fails the build when the catalogue moves again.
+    """Each supported board has a matcher, and each matcher has a supported board.
+
+    The two errors have occurred. A matcher for a board with no supported model
+    let users start a flow that stopped with unknown_grill. Five supported
+    boards had no matcher, so those grills were never discovered.
     """
     manifest = json.loads(MANIFEST.read_text())
     matchers = {entry["local_name"] for entry in manifest["bluetooth"]}

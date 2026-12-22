@@ -1,18 +1,16 @@
-"""Entities driven from state pytboss actually produced.
+"""Test the entities with states that pytboss made.
 
-Every other test in this suite hands the coordinator a dictionary written
-by hand -- `{"isFahrenheit": True, "grillTemp": 275}` and its siblings.
-Those are precise about partial and malformed frames, which is what they
-are for, and they are also a shape no grill has ever sent.
+The other tests use dictionaries that we wrote by hand, for example
+`{"isFahrenheit": True, "grillTemp": 275}`. They are good for incomplete or
+incorrect frames, but no real grill sends such data.
 
-`pytboss.testing.build_state` synthesizes both wire frames for a specific
-grill and runs them through that board's own parsing routine, so what
-arrives here is the real thing: the real field set, the real types, the
-real per-board differences, and the fields nobody thought to write down.
+`pytboss.testing.build_state` makes the two frames for a grill and parses them
+with the routine of its board. The result has the real fields and types, and
+the real differences between boards.
 
-One model per board family, weighted towards the awkward ones -- the board
-with no `erL`, the two whose vendor routines read a field from bytes that
-do not hold it, the ones that convert to Celsius themselves.
+There is one model for each group of boards. We selected boards that have
+unusual behavior: a board without `erL`, two boards whose vendor routine reads
+a field from the wrong bytes, and boards that convert to Celsius.
 """
 
 from collections.abc import Awaitable, Callable
@@ -27,10 +25,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.pitboss.const import DOMAIN
 from custom_components.pitboss.coordinator import PitBossDataUpdateCoordinator
 
-# One model per control board, chosen for the differences between them:
-# PBM2 reports no `erL` and no smoker field, LBL's routines read a grill
-# temperature from bytes that do not hold it, PBA and PBE forget to convert
-# two fields, PBV2 carries three probes rather than two.
+# One model for each control board. The boards have these differences. PBM2
+# does not report `erL` or the smoker field. The routines for LBL read a grill
+# temperature from the wrong bytes. PBA and PBE do not convert two fields. PBV2
+# has three probes, not two.
 MODELS = [
     "PB1100PSC2",  # PBL
     "PB1500NXW",  # PBM2
@@ -51,13 +49,12 @@ async def test_the_grill_reads_back_what_the_board_reported(
     spec: Grill,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """A lit grill, from a real parse, on every board family.
+    """A grill that is on gives correct values for each group of boards.
 
-    The chamber temperature is the load-bearing one: LBL and LFS drop it
-    from the status reply because the vendor's routine reads bytes that do
-    not hold it, so it has to come from the temperatures reply instead.
-    That is invisible to a hand-written dictionary, which simply contains
-    whatever the author typed.
+    The chamber temperature is the most important value. The vendor's routine
+    for LBL and LFS reads it from the wrong bytes of the status reply. Thus
+    pytboss removes it there, and it must come from the temperatures reply. A
+    dictionary written by hand cannot show this problem.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -104,13 +101,11 @@ async def test_no_entity_sits_unknown_on_a_full_report(
     spec: Grill,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The check a hand-written dictionary cannot make.
+    """Each entity has a value when the board reports all its fields.
 
-    Given everything the board can report, every entity the integration
-    created for that board should have a value. One that does not is
-    reading a field this board never sends -- the shape that put a
-    permanently unknown "Startup error" sensor on PBM grills (#391), found
-    then by a user rather than by this suite.
+    If an entity has no value, it reads a field that the board never sends.
+    This occurred with the "Startup error" sensor on PBM grills (#391), and a
+    user found it, not a test.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -121,14 +116,14 @@ async def test_no_entity_sits_unknown_on_a_full_report(
     )
     await hass.async_block_till_done()
 
-    # Entities that legitimately have no value here, none of which are fed
-    # by the state frame:
-    #   * buttons have no state until pressed
-    #   * the controller diagnostics and firmware version come from separate
-    #     calls (`Sys.GetInfo`, `get_firmware_version`) the mocked API answers
-    #     with nothing
-    #   * a probe target is unset until somebody sets one, and the sensor
-    #     comparing against it has nothing to compare
+    # Some entities correctly have no value here. Their values do not come from
+    # the state frame:
+    #   * A button has no state until it is pressed.
+    #   * The controller diagnostics and the firmware version come from other
+    #     calls (`Sys.GetInfo` and `get_firmware_version`). The mocked API
+    #     returns no data for them.
+    #   * A probe target is empty until a user sets it, and the target-reached
+    #     sensor then has nothing to compare.
     exempt = (
         "sensor.mygrill_controller_uptime",
         "sensor.mygrill_controller_free_memory",
@@ -150,11 +145,10 @@ async def test_the_error_flags_the_board_reports_all_read_off(
     spec: Grill,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """A healthy grill, so every error sensor that exists should be off.
+    """All error sensors are off for a grill without errors.
 
-    Boards differ in which flags they carry -- PBM and PBM2 have no `erL`
-    at all -- and this asserts against whichever ones the board actually
-    produced rather than a fixed list.
+    The boards have different flags. For example, PBM and PBM2 have no `erL`.
+    The test uses the flags that the board reports, not a fixed list.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -177,7 +171,7 @@ async def test_a_reported_fault_reaches_the_entity(
     spec: Grill,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """And the same sensors follow the board when a flag is set."""
+    """The same sensors come on when the board sets a flag."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data(

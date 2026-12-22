@@ -28,7 +28,7 @@ async def test_sets_the_password_and_keeps_the_entry_in_sync(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Otherwise a restart would reconnect with the old password."""
+    """The new password goes to the config entry, so it is used after a restart."""
     entry = await mock_add_config_entry()
     mock_pitboss.is_connected.return_value = True
 
@@ -64,7 +64,7 @@ async def test_refuses_while_disconnected(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Half-applying a password change is the worst outcome."""
+    """The action fails when the grill is off, and changes nothing."""
     await mock_add_config_entry()
     mock_pitboss.is_connected.return_value = False
 
@@ -97,7 +97,7 @@ async def test_a_failed_change_leaves_the_entry_alone(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The whole point is that the two cannot drift apart."""
+    """If the grill does not change the password, the config entry stays the same."""
     entry = await mock_add_config_entry()
     mock_pitboss.is_connected.return_value = True
     mock_pitboss.set_grill_password.side_effect = RuntimeError("boom")
@@ -117,11 +117,11 @@ async def test_a_rejected_password_offers_reauth(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Changing the password is authenticated with the current one.
+    """A rejected password change starts a reauth flow.
 
-    So a rejection means the one Home Assistant holds is not the grill's,
-    which is the condition the coordinator opens a reauth flow for. Without
-    one the user gets an error toast and no way to correct it.
+    The grill needs its current password before it changes the password. A
+    rejection means that Home Assistant has the wrong one. Without the flow,
+    the user sees an error but cannot correct it.
     """
     entry = await mock_add_config_entry()
     mock_pitboss.is_connected.return_value = True
@@ -146,11 +146,11 @@ async def test_start_grill_offers_reauth_on_a_rejected_password(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The ignite command is authenticated like every other write.
+    """A rejected start command starts a reauth flow.
 
-    A rejection gets the same answer set_grill_password already gives:
-    a clean error and the reauth flow, instead of an unknown error with
-    a traceback and no way to correct the password.
+    The grill checks the password for this command also. The user must see a
+    clear error and the reauth flow, as for set_grill_password, and not an
+    unknown error.
     """
     entry = await mock_add_config_entry()
     hass.config_entries.async_update_entry(
@@ -177,7 +177,7 @@ async def test_start_grill_wraps_other_failures(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """A failed ignite is a service error, not an unknown error."""
+    """A failed start gives a clear service error, not an unknown error."""
     entry = await mock_add_config_entry()
     hass.config_entries.async_update_entry(
         entry, options={CONF_ENABLE_REMOTE_START: True}
@@ -198,15 +198,15 @@ async def test_a_real_grill_that_is_not_loaded_is_named_as_such(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """An entry mid-retry is the right target in the wrong state.
+    """The error says that the grill is not loaded, when setup will try again.
 
-    "Not a PitBoss grill" sent people debugging their automation instead
-    of their grill.
+    The old message, "not a PitBoss grill", made users look for an error in
+    their automation and not at the grill.
     """
     entry = await mock_add_config_entry()
     device_id = _device_id(hass)
-    # The grill goes away: setup cleanup pops the coordinator, the device
-    # registry entry stays.
+    # Simulate a grill that is not loaded. A failed setup removes the
+    # coordinator, but the device stays in the registry.
     hass.data[DOMAIN].pop(entry.entry_id)
 
     with pytest.raises(HomeAssistantError, match="not loaded"):
@@ -223,7 +223,7 @@ async def test_start_grill_refuses_unless_enabled(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Off by default. Lighting a fire should be a deliberate choice."""
+    """Remote start is off by default. The user must enable it."""
     entry = await mock_add_config_entry()
     coordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"moduleIsOn": False})
@@ -267,7 +267,7 @@ async def test_start_grill_refuses_on_an_error(
     mock_pitboss: Mock,
     error: str,
 ) -> None:
-    """Every flag that means starting is a bad idea, not a sample of them."""
+    """Each error flag that makes a start unsafe prevents the start."""
     entry = await mock_add_config_entry()
     hass.config_entries.async_update_entry(
         entry, options={CONF_ENABLE_REMOTE_START: True}

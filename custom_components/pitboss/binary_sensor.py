@@ -23,7 +23,7 @@ from .entity import BaseEntity
 
 @dataclass(frozen=True, kw_only=True)
 class PBBinarySensorEntityDescription(BinarySensorEntityDescription):
-    """Describes PitBoss binary sensor entity."""
+    """Describes a PitBoss binary sensor entity."""
 
     key: Literal[
         "err1",
@@ -117,27 +117,23 @@ PROBE_ERROR_KEYS = {"err1": 1, "err2": 2, "err3": 3}
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ):
-    """Setup binary_sensor platform."""
+    """Set up the binary sensor platform."""
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     entities: list[BinarySensorEntity] = []
     assert entry.unique_id is not None
     board = coordinator.api.spec.control_board
     registry = er.async_get(hass)
     for entity_description in ENTITY_DESCRIPTIONS:
-        # Not every board reports every flag: PBM and PBM2 have no `erL` in
-        # either parsing routine, so their "Startup error" sensor was created
-        # and then sat unknown for the life of the entry. Asked of the board
-        # rather than gated on a list of names here, so a definitions refresh
-        # that adds or drops a field is followed without a change in this
-        # repo.
+        # Some boards do not report all flags. For example, PBM and PBM2 do not
+        # report `erL`, so a "Startup error" sensor for them would always be
+        # unknown. Ask the board which flags it reports, and do not keep a list
+        # of names here. Then a change to the pytboss definitions needs no
+        # change in this repo.
         if not board.emits(entity_description.key):
-            # The affected grills are the ones already running, so the row is
-            # already in the registry. Home Assistant keeps a row whose entity
-            # stops being created and renders it as unavailable, which would
-            # turn "permanently unknown" into "permanently unavailable" for
-            # exactly the users this is meant to help. Removed here so the
-            # entity goes away on the next start rather than having to be
-            # deleted by hand.
+            # Existing installations can already have this entity in the
+            # registry. If we only stop creating the entity, Home Assistant
+            # keeps the registry entry and shows it as unavailable. Remove the
+            # entry here so that the user does not have to delete it.
             unique_id = f"{entity_description.key}_{entry.unique_id}"
             if stale := registry.async_get_entity_id(
                 Platform.BINARY_SENSOR, DOMAIN, unique_id
@@ -155,7 +151,7 @@ async def async_setup_entry(
 
 
 class BinarySensor(BaseEntity, BinarySensorEntity):
-    """PitBoss binary_sensor class."""
+    """A PitBoss binary sensor."""
 
     entity_description: PBBinarySensorEntityDescription
 
@@ -168,8 +164,8 @@ class BinarySensor(BaseEntity, BinarySensorEntity):
         super().__init__(coordinator, entry_unique_id)
         self.entity_description = entity_description
         self._attr_unique_id = f"{entity_description.key}_{entry_unique_id}"
-        # Name these after the physical port too, so a grill with an MPC does
-        # not report a "P2 error" as "Probe 2 error".
+        # Use the name that is printed next to the port. Then a grill with an
+        # MPC port shows "P2 error" and not "Probe 2 error".
         probe_number = PROBE_ERROR_KEYS.get(entity_description.key)
         if probe_number is not None:
             self._attr_name = f"{probe_label(coordinator.has_mpc, probe_number)} error"
@@ -182,17 +178,16 @@ class BinarySensor(BaseEntity, BinarySensorEntity):
 
 
 class ConnectivitySensor(BaseEntity, BinarySensorEntity):
-    """Reports whether the grill is currently reachable.
+    """Reports whether Home Assistant can reach the grill.
 
-    Unlike every other entity this one stays available while the grill is
-    disconnected: an entity that disappears cannot say the grill is offline,
-    which is the one thing an offline automation needs to hear.
+    This entity stays available when the grill is disconnected. If it became
+    unavailable, an automation could not use it to detect that the grill is
+    offline.
 
-    Reachable means the transport is connected *and* the grill answers
-    polls. The transport alone is not enough: on the cloud protocol
-    `is_connected()` reflects the socket to the vendor's relay, which
-    accepts the connection whether or not the grill is on the other side
-    of it -- so a powered-off grill read as "connected".
+    The state is `on` when the transport is connected and the grill answers
+    polls. The transport is not sufficient by itself. With the cloud protocol,
+    `is_connected()` only shows that the socket to the vendor's relay is open.
+    The relay accepts the connection even when the grill is off.
     """
 
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
@@ -221,15 +216,15 @@ class ConnectivitySensor(BaseEntity, BinarySensorEntity):
 
 
 class MeatProbeControlSensor(BaseEntity, BinarySensorEntity):
-    """Whether the grill has a meat probe control port.
+    """Reports whether the grill has a meat probe control port.
 
-    A static property of the model, from the vendor's catalogue. The port
-    naming already says it to a person reading the dashboard -- probe 1 is
-    called MPC -- but an automation cannot read an entity's name, and
-    "does this grill act on a probe at all" is the question behind most of
-    what one would do with these entities.
+    This value depends only on the model, and comes from the vendor's
+    catalogue. A person can see it in the name of probe 1, which is "MPC". An
+    automation cannot read an entity name, so this entity gives it the same
+    information.
 
-    Always available: the answer does not depend on the grill being reachable.
+    This entity is always available, because the value does not depend on the
+    connection.
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -254,16 +249,16 @@ class MeatProbeControlSensor(BaseEntity, BinarySensorEntity):
 
 
 class ProbeTargetReachedSensor(BaseEntity, BinarySensorEntity):
-    """Whether a probe has reached the target set for it.
+    """Reports whether a probe has reached its target temperature.
 
-    The grill acts on the control probe only, so it raises nothing for the
-    rest. This gives every probe the same signal to automate on, comparing
-    the reported temperature against whatever target the probe has -- one the
-    board reports, one in its virtual data store, or one restored here.
+    The grill acts on the control probe only, and gives no signal for the other
+    probes. This entity gives the same signal for all probes. It compares the
+    probe temperature with the target. The target can come from the board, from
+    the grill's own store, or from a value that Home Assistant restored.
 
-    Deliberately `off` rather than unknown when there is no probe or no
-    target: an automation triggering on off-to-on does not fire reliably out
-    of `unknown` or `unavailable`, and this entity exists to be triggered on.
+    The state is `off`, not unknown, when there is no probe or no target. An
+    automation that waits for a change from off to on does not always start
+    when the old state is `unknown` or `unavailable`.
     """
 
     _attr_icon = "mdi:thermometer-check"

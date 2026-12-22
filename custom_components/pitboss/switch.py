@@ -21,7 +21,7 @@ from .entity import BaseEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ):
-    """Setup switch platform."""
+    """Set up the switch platform."""
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     assert entry.unique_id is not None
     entities: list[BaseSwitchEntity] = [PowerSwitch(coordinator, entry.unique_id)]
@@ -31,7 +31,7 @@ async def async_setup_entry(
 
 
 class BaseSwitchEntity(BaseEntity, SwitchEntity):
-    """Base PitBoss switch entity."""
+    """Base class for PitBoss switches."""
 
     def __init__(
         self, coordinator: PitBossDataUpdateCoordinator, entry_unique_id: str
@@ -47,18 +47,18 @@ class BaseSwitchEntity(BaseEntity, SwitchEntity):
 
     @property
     def available(self) -> bool:
-        """Return if the switch is available.
+        """Return whether the switch is available.
 
-        Deliberately not gated on `moduleIsOn`. For the power switch that
-        gate was self-referential -- it hid the entity on exactly the state
-        the entity exists to report -- so it could never show `off`, and an
-        automation waiting for the grill to go off never saw it happen.
+        Do not check `moduleIsOn` here. The power switch shows that same value,
+        so with the check it became unavailable when the grill went off. It
+        could never show `off`, and an automation could not detect that the
+        grill went off.
         """
         return super().available
 
 
 class PowerSwitch(BaseSwitchEntity):
-    """PitBoss power switch."""
+    """Turns the grill off. It cannot turn the grill on."""
 
     entity_description = SwitchEntityDescription(
         key="moduleIsOn",
@@ -67,20 +67,20 @@ class PowerSwitch(BaseSwitchEntity):
     )
 
     async def async_turn_on(self, **_: Any) -> None:
-        """Turn on the switch."""
+        """Log a warning. This switch does not light the grill."""
         LOGGER.warning(
             "Not lighting the grill from here. Use the pitboss.start_grill "
             "action, which has to be enabled in the integration options first."
         )
 
     async def async_turn_off(self, **_: Any) -> None:
-        """Turn off the switch."""
-        # See GrillClimate.async_turn_off: the setpoint is left alone.
+        """Turn off the grill."""
+        # Do not change the setpoint. See GrillClimate.async_turn_off.
         await self.coordinator.api.turn_grill_off()
 
 
 class PrimerSwitch(BaseSwitchEntity):
-    """PitBoss primer switch."""
+    """Controls the primer motor."""
 
     entity_description = SwitchEntityDescription(
         key="primeState",

@@ -1,4 +1,4 @@
-"""Adds config flow for PitBoss."""
+"""Config flow for PitBoss."""
 
 from __future__ import annotations
 
@@ -39,50 +39,51 @@ from .const import (
 )
 
 VALIDATION_TIMEOUT = 10.0
-"""Seconds to wait for the local endpoint before calling the address wrong."""
+"""Seconds to wait for an answer before we report that the address is wrong."""
 
 
 async def _validate_local(protocol: str, host: str) -> dict[str, str] | None:
-    """Check that a local grill is actually reachable at `host`.
+    """Check that a grill answers at `host`.
 
-    Attempting the connection rather than reading `http.enable` over another
-    transport: the setting only predicts whether anything is listening, and
-    at this point in the flow there is no other transport to ask over. A
-    grill with the endpoint off fails here with the same error as a wrong
-    address, which is the same thing from the user's side.
+    This function tries to connect. It does not read the `http.enable` setting,
+    because there is no other connection to read it with at this point. If the
+    grill's HTTP interface is off, the user sees the same error as for a wrong
+    address.
     """
     if protocol != PROTOCOL_LOCAL:
         return None
     if not host:
         return {CONF_HOST: "host_required"}
-    # A short deadline, not the transport's 30s default: this holds the form
-    # open, and a silent address is the common failure here.
+    # Use a short time limit, not the 30 s default of the transport. The form
+    # stays open during this time, and an address that does not answer is a
+    # common error.
     conn = http.HttpConnection(host, timeout=VALIDATION_TIMEOUT)
     try:
         await conn.connect()
     except Unauthorized:
-        # Something is there and speaking RPC, but turned us away. Only some
-        # Mongoose builds refuse at the HTTP layer, so this is rare -- but
-        # "no grill answered" would be a wrong answer, not a vague one.
+        # A device answered with RPC, but refused the connection. This is rare,
+        # because only some Mongoose builds refuse at the HTTP layer. "No grill
+        # answered" would be incorrect here.
         LOGGER.debug("Grill at %s rejected the connection", host)
         return {CONF_HOST: "invalid_auth"}
     except NotConnectedError:
         LOGGER.debug("No grill answering RPC at %s", host)
         return {CONF_HOST: "cannot_connect"}
     except TimeoutError:
-        # Caught in its own right, not in a tuple with the handler above:
-        # the transport races its own deadline against aiohttp's, and when
-        # its `asyncio.timeout` fires first the failure surfaces raw rather
-        # than as `NotConnectedError`. To the user both are "nothing
-        # answered". Two handlers rather than one because `ruff format`
-        # rewrites the tuple form into PEP 758 syntax, which only Python
-        # 3.14 parses -- and this module has to import on every interpreter
-        # the supported Home Assistant floor still runs.
+        # The transport and aiohttp each have a time limit. If the transport's
+        # `asyncio.timeout` ends first, the error is a TimeoutError and not a
+        # `NotConnectedError`. For the user, the two errors mean the same:
+        # there was no answer.
+        #
+        # Keep this handler separate from the one above. `ruff format` can
+        # change `except (A, B):` to the PEP 758 syntax, which only Python 3.14
+        # can parse. This module must import on all Python versions that we
+        # support.
         LOGGER.debug("No grill answering RPC at %s", host)
         return {CONF_HOST: "cannot_connect"}
     except RPCError:
-        # Answered, but not with JSON-RPC. A mistyped address landing on a
-        # router's admin page does this: 200, and HTML.
+        # A device answered, but not with JSON-RPC. For example, a router's
+        # admin page answers with status 200 and HTML.
         LOGGER.debug("Something at %s answered, but not as a grill", host)
         return {CONF_HOST: "not_a_grill"}
     finally:
@@ -93,18 +94,18 @@ async def _validate_local(protocol: str, host: str) -> dict[str, str] | None:
 async def _password_rejected(
     hass: HomeAssistant, data: Mapping[str, Any], password: str
 ) -> bool:
-    """Whether the grill turns `password` away.
+    """Return whether the grill rejects `password`.
 
-    Asked with `PB.GetState`, the same password-gated call the coordinator
-    polls with, so a password that passes here is one the reload after reauth
-    will get past.
+    This function calls `PB.GetState`, which needs the password. The
+    coordinator polls with the same call. Thus a password that is accepted here
+    also works after the reload.
 
-    True only for a definite rejection. A grill that cannot be asked -- off,
-    out of reach, or on Bluetooth, where the loaded entry may be holding the
-    only connection the grill allows -- is not evidence against the password,
-    and refusing it would leave the repair unfixable until the grill is on.
-    That password is saved unchecked, as every password was before, and the
-    reload checks it.
+    The result is True only when the grill clearly rejects the password.
+    Sometimes we cannot ask the grill: it can be off or out of range. On
+    Bluetooth, the loaded entry can hold the only connection that the grill
+    permits. In these cases we save the password without a check, and the
+    reload checks it. If we refused it, the user could not complete the repair
+    until the grill is on.
     """
     session = async_get_clientsession(hass)
     protocol = data.get(CONF_PROTOCOL, DEFAULT_PROTOCOL)
@@ -119,9 +120,9 @@ async def _password_rejected(
         )
     else:
         return False
-    # Its own transport and `PitBoss`, not the loaded coordinator's: the
-    # password is fixed at construction, and a second `PitBoss` on the
-    # coordinator's transport would take over its state callbacks.
+    # Use a new transport and a new `PitBoss`, not those of the coordinator.
+    # The password cannot change after construction. Also, a second `PitBoss`
+    # on the same transport would replace the state callbacks of the first.
     grill = api.PitBoss(
         conn,
         data[CONF_MODEL],
@@ -143,9 +144,9 @@ async def _password_rejected(
 
 
 def _models_on_board(control_board: str) -> list[str]:
-    """Model names this control board is sold under.
+    """Return the model names that are sold with this control board.
 
-    A module-level function so it can be handed to the executor.
+    This is a module-level function so that it can run in the executor.
     """
     return [g.name for g in grills.get_grills(control_board=control_board)]
 
@@ -197,10 +198,10 @@ class PitBossFlowHandler(ConfigFlow, domain=DOMAIN):
                 data_schema=probatio.Schema({probatio.Required(CONF_DEVICE_ID): str}),
             )
 
-        # Typed by hand, so normalized: real device IDs are the uppercase
-        # advertised name (prefix + MAC-derived hex), and the board lookup
-        # behind the next step compares names case-sensitively -- a pasted
-        # " pbl-3b22cd " aborted the flow for a fully supported grill.
+        # The user typed this value, so clean it up. Real device IDs are
+        # uppercase (a prefix and hex digits from the MAC address), and the
+        # board search is case-sensitive. Without this step, a value such as "
+        # pbl-3b22cd " stops the flow, although the grill is supported.
         self._device_id = user_input[CONF_DEVICE_ID].strip().upper()
         await self.async_set_unique_id(self._device_id.lower())
         self._abort_if_unique_id_configured()
@@ -245,21 +246,19 @@ class PitBossFlowHandler(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Show the more_info form."""
         control_board = self._device_id.split("-")[0]
-        # In the executor, as `async_setup_entry` already does for
-        # `get_grill`: the first of these reads and parses `grills.json`,
-        # which is ~180 kB. On a fresh install this is what pays that cost,
-        # since there is no entry yet whose setup could have warmed the
-        # cache.
+        # Run this in the executor, because the first call reads and parses
+        # `grills.json` (approximately 180 kB). On a new installation this is
+        # the first call, because no entry has loaded the file into the cache
+        # yet. `async_setup_entry` does the same for `get_grill`.
         models = await self.hass.async_add_executor_job(_models_on_board, control_board)
-        # Reconfigure mirrors the tolerance setup already has: an entry from
-        # the board-remap era can hold a model that was never sold under the
-        # advertised prefix, and `async_setup_entry` deliberately keeps those
-        # working by falling back to by-name resolution. Without this, that
-        # same entry hits a hard `unknown_grill` abort here (unknown prefix),
-        # or a model list its own stored model is not in -- so its owner
-        # could not re-save a working configuration, and the only
-        # submittable choices switched the entry onto a different board's
-        # parsing routines.
+        # Old releases changed the board name for some grills. An entry from
+        # one of those releases can contain a model that was never sold with
+        # this prefix. `async_setup_entry` finds the model for these entries by
+        # name only, so permit the stored model here also. If we do not, one of
+        # two problems occurs. For an unknown prefix, the flow stops with
+        # `unknown_grill`. For a known prefix, the list does not contain the
+        # stored model, and the user can only select a model that uses a
+        # different board and data format.
         if isinstance(model, str) and model not in models:
             models = [model, *models]
         if not models:
@@ -294,19 +293,19 @@ class PitBossFlowHandler(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the grill's current password.
+        """Ask for the current password of the grill.
 
-        Optional and defaulting to empty, because clearing the password on the
-        grill is a supported thing to do -- the firmware treats an empty one
-        as no authentication at all.
+        The field is optional and empty by default, because a user can remove
+        the password from the grill. The firmware reads an empty password as no
+        password.
         """
         reauth_entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
             password = user_input.get(CONF_PASSWORD, "")
-            # Checked before saving: without it, any password at all was
-            # answered with "Re-authentication was successful", and a wrong
-            # one only surfaced as the same repair coming straight back.
+            # Check the password before we save it. Without this check, the
+            # user sees "Re-authentication was successful" for a wrong
+            # password, and then the same repair again.
             if await _password_rejected(self.hass, reauth_entry.data, password):
                 errors[CONF_PASSWORD] = "wrong_password"
             else:
@@ -334,11 +333,10 @@ class PitBossFlowHandler(ConfigFlow, domain=DOMAIN):
             self._abort_if_unique_id_mismatch()
             protocol = user_input[CONF_PROTOCOL]
             host = user_input.get(CONF_HOST, "").strip()
-            # A password or model change on a local entry must not require
-            # the grill to be on: the stored address already proved itself
-            # when it was set, and validation exists to catch a *new* one.
-            # Only a changed host, or a switch onto the local protocol,
-            # is re-checked.
+            # Do not connect to the grill if only the password or the model of
+            # a local entry changes. The grill can be off, and the stored
+            # address was already checked. Do the check only for a new host, or
+            # for a change to the local protocol.
             unchanged_local = (
                 protocol == reconfigure_entry.data.get(CONF_PROTOCOL)
                 and bool(host)
@@ -378,17 +376,14 @@ class PitBossFlowHandler(ConfigFlow, domain=DOMAIN):
 class PitBossOptionsFlow(OptionsFlow):
     """Options for PitBoss.
 
-    The first options flow in this integration, added because remote start
-    needs somewhere to be turned on deliberately rather than being available
-    by default. Built as one field so anything else that wants an option --
-    #277's temperature unit, the polling intervals from #351 -- extends this
-    rather than introducing a second flow.
+    This flow exists because the user must enable remote start. Add new options
+    to this flow. Do not make a second one.
     """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Manage the options."""
+        """Show the options form and save the result."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
         return self.async_show_form(

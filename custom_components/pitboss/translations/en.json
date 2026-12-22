@@ -76,7 +76,7 @@
   "services": {
     "set_grill_password": {
       "name": "Set grill password",
-      "description": "Sets or removes the grill's password. The same password gates commands over Bluetooth and over the network, and Home Assistant's copy is updated at the same time so the two cannot drift apart.",
+      "description": "Sets or removes the grill's password. The grill uses the same password for Bluetooth and network connections. Home Assistant saves the new password at the same time.",
       "fields": {
         "device_id": {
           "name": "Grill",
@@ -84,13 +84,13 @@
         },
         "password": {
           "name": "Password",
-          "description": "The new password. Leave empty to remove it, which leaves the grill accepting commands from anyone who can reach it. Note the app has its own reset procedure for a forgotten password; removing it here works by setting an empty one, which the firmware treats as no password."
+          "description": "The new password. Leave this empty to remove the password. Anyone who can reach the grill can then control it. If you forgot the current password, use the reset procedure in the PitBoss app."
         }
       }
     },
     "start_grill": {
       "name": "Start grill",
-      "description": "Lights the grill remotely. Disabled unless \"Allow starting the grill remotely\" is enabled in the integration options. Only start a pellet grill you have prepared: the lid open and the burn pot clear of unburned pellets.",
+      "description": "Lights the grill remotely. Disabled unless \"Allow starting the grill remotely\" is enabled in the integration options. Prepare the grill first: open the lid, and make sure that there are no unburned pellets in the burn pot.",
       "fields": {
         "device_id": {
           "name": "Grill",
@@ -106,7 +106,7 @@
           "enable_remote_start": "Allow starting the grill remotely"
         },
         "data_description": {
-          "enable_remote_start": "Lets the pitboss.start_grill action light the grill. Only turn this on if you accept starting a fire in an appliance nobody may be standing next to."
+          "enable_remote_start": "Lets the pitboss.start_grill action light the grill. Turn this on only if you accept that the grill can light when nobody is near it."
         }
       }
     }

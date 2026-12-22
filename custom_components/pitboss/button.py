@@ -16,25 +16,24 @@ from .entity import BaseEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ):
-    """Setup button platform."""
+    """Set up the button platform."""
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     assert entry.unique_id is not None
     entities: list[ButtonEntity] = [
         RestartControllerButton(coordinator, entry.unique_id)
     ]
-    # The fast-updates request accelerates the grill's push to the Dansons
-    # relay and nothing else, so it would be a decorative button on any other
-    # protocol.
+    # This request only changes how frequently the grill sends data to the
+    # Dansons relay. The button would have no effect with the other protocols.
     if entry.data.get(CONF_PROTOCOL, DEFAULT_PROTOCOL) == PROTOCOL_WSS:
         entities.append(FastUpdatesButton(coordinator, entry.unique_id))
     async_add_entities(entities)
 
 
 class RestartControllerButton(BaseEntity, ButtonEntity):
-    """Reboots the grill's WiFi module.
+    """Restarts the grill's WiFi module.
 
-    The standard remedy when the module wedges. It drops the connection for a
-    short while; the grill itself keeps running.
+    Use this when the module stops responding. The connection stops for a short
+    time. The grill continues to operate.
     """
 
     _attr_device_class = ButtonDeviceClass.RESTART
@@ -50,18 +49,17 @@ class RestartControllerButton(BaseEntity, ButtonEntity):
         self._attr_name = "Restart controller"
 
     async def async_press(self) -> None:
-        """Reboot the module."""
+        """Restart the module."""
         await self.coordinator.api.reboot()
 
 
 class FastUpdatesButton(BaseEntity, ButtonEntity):
-    """Asks the grill to push status to the cloud every 5s for 5 minutes.
+    """Asks the grill to send its status to the cloud every 5 s for 5 minutes.
 
-    Despite the underlying RPC being named `PB.WiFiAwakeWDT` this does not
-    keep the WiFi module awake: it arms a five-minute countdown that makes the
-    firmware reschedule its push timer to the fast interval instead of the
-    slow one. It does nothing at all unless the grill is on, and nothing on
-    any transport but the cloud one.
+    The RPC is named `PB.WiFiAwakeWDT`, but it does not keep the WiFi module
+    awake. It starts a five-minute timer. While this timer runs, the firmware
+    uses the short interval between status messages. The request has no effect
+    when the grill is off, or when the transport is not the cloud transport.
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -77,5 +75,5 @@ class FastUpdatesButton(BaseEntity, ButtonEntity):
         self._attr_name = "Request fast updates"
 
     async def async_press(self) -> None:
-        """Request the faster push cadence."""
+        """Ask the grill to send status more frequently."""
         await self.coordinator.api.request_fast_updates()

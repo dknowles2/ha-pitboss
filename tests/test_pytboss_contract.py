@@ -1,15 +1,14 @@
-"""The contract between this integration and pytboss.
+"""Check that this integration and pytboss agree.
 
-Every other test in this suite runs against a mocked `pytboss.api.PitBoss`,
-so the state dictionaries the entities are driven from are written here by
-hand. That makes the suite fast and precise about *this* repo's reasoning,
-and blind to the boundary: pytboss could rename a key, drop a field, or stop
-emitting one on some board, and nothing here would fail until a user
-reported an entity stuck at unknown.
+The other tests use a mock of `pytboss.api.PitBoss`, with state dictionaries
+that we wrote by hand. Those tests are fast, but they cannot find a change in
+pytboss. For example, pytboss could rename a key or stop reporting it for some
+board. No test would fail, and a user would see an entity that is always
+unknown.
 
-These tests read the real library instead of a mock. They do not exercise
-the transports -- that needs a grill -- but they hold the two things most
-likely to drift apart between releases of two repos that ship separately.
+These tests use the real library. They do not test the transports, because that
+needs a grill. They check the two items that are most likely to become
+different when the two repos have separate releases.
 """
 
 from typing import get_type_hints
@@ -23,10 +22,9 @@ from custom_components.pitboss.binary_sensor import (
 )
 from custom_components.pitboss.sensor import PROBE_ENTITY_DESCRIPTIONS
 
-# Keys this integration reads out of a state dictionary. Kept as a literal
-# rather than scraped from the source: the point is to notice when the two
-# repos disagree, and a list derived from the same code it is checking would
-# follow a rename rather than catch it.
+# The state keys that this integration reads. Keep this list as a literal. If
+# we made it from the source code, it would change together with the code, and
+# the test could not find a difference between the two repos.
 STATE_KEYS_READ = frozenset(
     {
         "erL",
@@ -56,17 +54,15 @@ STATE_KEYS_READ = frozenset(
     }
 )
 
-# `probe_target` reads `pNTarget` for every probe the grill has, but pytboss
-# only ever puts probes 1 and 2 in the state -- no board's routine emits a
-# third or fourth. The read is deliberate rather than dead: it costs nothing,
-# and a definitions refresh that starts emitting one would be picked up
-# without a change here. Listed so the subset check below stays honest about
-# what it is not covering.
+# `probe_target` reads `pNTarget` for all probes, but pytboss reports only the
+# targets of probes 1 and 2. We read the others intentionally. If a new version
+# of pytboss reports them, no change is necessary here. This list shows which
+# keys the test below does not check.
 PROBE_TARGET_KEYS_READ_BUT_NEVER_EMITTED = frozenset({"p3Target", "p4Target"})
 
 
 def test_every_state_key_the_integration_reads_is_declared_by_pytboss() -> None:
-    """A renamed or dropped key should fail here, not in someone's logbook."""
+    """Find a renamed or removed key here, before a user sees the error."""
     declared = set(get_type_hints(StateDict))
     assert STATE_KEYS_READ <= declared, (
         "these keys are read by the integration but no longer declared by "
@@ -75,11 +71,11 @@ def test_every_state_key_the_integration_reads_is_declared_by_pytboss() -> None:
 
 
 def test_the_probe_target_keys_we_tolerate_missing_are_still_missing() -> None:
-    """The moment a board reports one, the tolerance above is worth revisiting.
+    """This test fails when pytboss starts to report a target for probe 3 or 4.
 
-    Not a failure so much as a prompt: probes 3 and 4 would gain a
-    board-reported target, which `probe_target` already prefers over the
-    virtual data store.
+    That is not an error, but it is time to examine the list above.
+    `probe_target` already uses a target from the board before the one from the
+    grill's own store.
     """
     declared = set(get_type_hints(StateDict))
     assert not (PROBE_TARGET_KEYS_READ_BUT_NEVER_EMITTED & declared), (
@@ -89,12 +85,11 @@ def test_the_probe_target_keys_we_tolerate_missing_are_still_missing() -> None:
 
 
 def test_every_binary_sensor_key_is_a_field_pytboss_declares() -> None:
-    """A description keyed to something pytboss does not report is dead.
+    """Each description uses a key that pytboss declares.
 
-    `emits()` would answer False for it on every board, so the entity would
-    silently never be created anywhere -- which looks identical to the
-    feature working until someone goes looking for the sensor. A typo in a
-    new description fails here instead.
+    If a key is wrong, `emits()` returns False for all boards, and the entity
+    is never created. No error occurs, so the problem is hard to see. This test
+    finds a wrong key in a new description.
     """
     declared = set(get_type_hints(StateDict))
     keyed = {d.key for d in BINARY_SENSOR_DESCRIPTIONS}
@@ -105,12 +100,11 @@ def test_every_binary_sensor_key_is_a_field_pytboss_declares() -> None:
 
 
 def test_every_binary_sensor_description_is_reachable_on_some_board() -> None:
-    """The same rot, caught one step later.
+    """Each description uses a key that one or more boards report.
 
-    A field can be declared by `StateDict` and still be emitted by no board
-    -- pytboss drops some per board, and a definitions refresh can retire
-    one outright. Either way the description is dead weight, and nobody
-    finds out from an entity that is simply absent.
+    `StateDict` can declare a field that no board reports, because pytboss
+    removes some fields for some boards. A new version can also remove a field
+    for all of them. No user could then get the entity.
     """
     boards = {g.control_board.name: g.control_board for g in grills.get_grills()}
     unreachable = [
@@ -128,12 +122,12 @@ def test_every_binary_sensor_description_is_reachable_on_some_board() -> None:
 def test_every_probe_the_grill_declares_can_actually_be_reported(
     grill: grills.Grill,
 ) -> None:
-    """`meat_probes` decides which probe sensors ship enabled.
+    """The board reports each probe that is enabled by default.
 
-    It comes from the model, and whether the field can be reported at all
-    comes from the board's parsing routine -- two different sources that
-    have to agree, or a grill ships an enabled sensor that is unknown for
-    the life of the entry.
+    `meat_probes` comes from the model, and sets which probe sensors are
+    enabled. The parsing routine of the board sets which probes it can report.
+    If the two do not agree, a grill gets an enabled sensor that is always
+    unknown.
     """
     board = grill.control_board
     probes = grill.meat_probes or 0

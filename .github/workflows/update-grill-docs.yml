@@ -1,61 +1,57 @@
 name: Update grill docs
 
-# Regenerates docs/SUPPORTED_GRILLS.md whenever the pytboss dependency
-# version changes in requirements.txt.
+# Makes docs/SUPPORTED_GRILLS.md again when the pytboss version in
+# requirements.txt changes.
 #
-# SECURITY: earlier this ran on pull_request_target and checked out the
-# PR's head ref with a write-scoped token so it could push the
-# regenerated doc back onto that PR branch. CodeQL flagged that as
-# "Checkout of untrusted code in a privileged context" (alert #20) even
-# with an actor == dependabot[bot] gate, since a privileged workflow
-# checking out any externally-influenced ref is considered risky
-# regardless of the gate. Triggering on push to main instead sidesteps
-# the problem entirely: this workflow only ever checks out code that has
-# already been merged (via the Dependabot PR + auto-merge.yml), so there
-# is nothing "untrusted" being checked out in a privileged context.
+# SECURITY: This workflow runs after a push to main, and not on
+# pull_request_target. An earlier version used pull_request_target. It checked
+# out the PR branch with a token that could write, and pushed the new file to
+# that branch. CodeQL reported "Checkout of untrusted code in a privileged
+# context" (alert #20), although the workflow ran only for dependabot[bot]. Now
+# the workflow checks out only code that is already merged, so it does not run
+# untrusted code with write access.
 
 on:
   push:
     branches: [main]
     paths:
       - requirements.txt
-  # Lets the docs be brought up to date without waiting for a version bump,
-  # and gives the push a way to be exercised: it only ever ran once before,
-  # found nothing to commit, and so never revealed that the Main ruleset
-  # rejects it.
+  # Lets a person update the docs without a new pytboss version. It also lets
+  # us test the push. Before we added this, the workflow had run only once and
+  # had nothing to commit. Thus we did not see that the Main ruleset rejects
+  # the push.
   workflow_dispatch:
 
-# The push below is made with a deploy key, not GITHUB_TOKEN, so the token
-# itself needs no write access.
+# The push below uses a deploy key, not GITHUB_TOKEN. The token needs no write
+# access.
 permissions:
   contents: read
 
 jobs:
   update-grill-docs:
     runs-on: ubuntu-latest
-    # Pushing to main means bypassing the Main ruleset. That bypass is granted
-    # to one write-enabled deploy key rather than to the Actions app, so no
-    # other workflow's GITHUB_TOKEN can reach main. The key's private half is
-    # an environment secret and this environment is restricted to main, so a
-    # workflow on any other branch cannot read it either.
+    # A push to main must bypass the Main ruleset. Only one deploy key with
+    # write access can do that. The Actions app cannot, so the GITHUB_TOKEN of
+    # another workflow cannot push to main. The private key is a secret of this
+    # environment, and only main can use the environment. Thus a workflow on
+    # another branch cannot read the key.
     environment: docs
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # Need the previous commit to diff requirements.txt.
-          # Clones over SSH with the deploy key, so the push at the end is
-          # authenticated as the key. Unlike GITHUB_TOKEN, a deploy key push
-          # does trigger workflows -- harmless here, because the commit only
-          # touches docs/ and the push trigger above filters on
-          # requirements.txt, so this cannot re-fire itself.
+          # Clone over SSH with the deploy key, so that the push at the end
+          # uses the key. A push with a deploy key starts workflows, but a push
+          # with GITHUB_TOKEN does not. That is safe here. The commit changes
+          # only docs/, and this workflow starts only for a change to
+          # requirements.txt, so it cannot start itself.
           ssh-key: ${{ secrets.DOCS_DEPLOY_KEY }}
 
       - name: 🔍 Check whether pytboss version changed
         id: check
         run: |
-          # A manual run has no version bump to diff against, and is only ever
-          # started because someone wants the docs regenerated, so take it at
-          # its word.
+          # A person started this run to update the docs, and there is no
+          # version change to find. Always continue.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           elif git diff HEAD^ HEAD -- requirements.txt | grep -q '^[+-]pytboss=='; then

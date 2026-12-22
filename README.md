@@ -16,19 +16,19 @@ A Home Assistant custom integration to interact with [PitBoss grills and smokers
 Supported models can be found at https://github.com/dknowles2/pytboss#supported-models.
 See [`docs/SUPPORTED_GRILLS.md`](docs/SUPPORTED_GRILLS.md) for a per-model breakdown of
 which features (lights, meat probes, primer motor, recipe mode) each grill supports in
-this integration. That file is auto-generated and kept in sync whenever the `pytboss`
-dependency is updated.
+this integration. That file is updated automatically when the `pytboss` dependency
+is updated.
 
 ## Features
 
-- **No account, no app.** The integration talks to the grill itself. It never signs in to a PitBoss account and never uses the vendor's mobile app.
-- **Automatic discovery.** Power on your grill and it's discovered automatically over Bluetooth; manual setup by device ID is also supported.
-- **Three connection protocols.** Bluetooth (`ble`), the vendor's relay (`wss`, the default), or a direct local connection (`local`) for grills that support it — chosen at setup and changeable later via reconfigure. See [Connection protocols](#connection-protocols); they are not equivalent.
-- **Reconfigurable, and it asks rather than gives up.** Change the model, password, or protocol without deleting the integration. If the grill starts rejecting the password, the integration asks you to re-enter it instead of retrying forever.
-- **Adapts to your grill.** The light, primer motor, recipe sensors, probe count, probe naming, and per-probe targets are all created from what your model and control board declare — not assumed.
-- **Polls faster when it matters.** Updates arrive quickly while the grill is running and back off in standby.
-- **Handles powered-off grills gracefully.** If your grill is unplugged or powered off when Home Assistant starts, the integration still finishes setting up and shows entities as unavailable (with `Connectivity` off) until the grill powers back on — rather than staying stuck in a setup-retry error state.
-- **Safety first, remote start off by default.** Out of the box the integration cannot light the grill: the power switch and climate card only ever turn it off. A deliberate opt-in in the integration options enables the `pitboss.start_grill` action -- and only that action; the switch and climate card refuse either way.
+- **No account and no app needed.** The integration never signs in to a PitBoss account and does not use the PitBoss mobile app.
+- **Automatic discovery.** Turn on your grill, and Home Assistant finds it over Bluetooth. You can also add it manually with its device ID.
+- **Three connection protocols.** You can use Bluetooth (`ble`), the vendor's relay server (`wss`, the default), or a direct connection on your own network (`local`) if your grill supports it. You choose one during setup, and can change it later with "Reconfigure". The three work differently, so see [Connection protocols](#connection-protocols).
+- **Easy to change.** You can change the model, password, or protocol without deleting the integration. If the grill starts to reject the password, the integration asks you for the new one.
+- **Matches your grill.** The integration creates the light, primer motor, recipe sensors, probes, and probe targets that your grill model has.
+- **Updates more often while you cook.** Updates are frequent while the grill is on, and less frequent when it is in standby.
+- **Works when the grill is off.** If your grill is off or unplugged when Home Assistant starts, setup still finishes. The entities show as unavailable, and `Connectivity` shows that the grill is disconnected. They become available when the grill comes on.
+- **Remote start is off by default, for safety.** At first, the integration cannot light the grill. The power switch and the climate card can only turn it off. If you want remote start, you must enable it in the integration options. This enables the `pitboss.start_grill` action only. The switch and the climate card still cannot light the grill.
 
 ### Connection protocols
 
@@ -38,9 +38,9 @@ dependency is updated.
 | `wss` (default) | `socket.dansonscorp.com`, the vendor's relay | **Yes** |
 | `local` | HTTP on your own network, directly | No |
 
-**`wss` is not a local connection.** Despite being described as "WiFi", it connects outbound to Dansons' servers, which relay to your grill. It is the default because it is the more reliable of the two — Bluetooth range and adapter quirks cause most connection problems — but if you want no cloud in the path, choose `ble`.
+**`wss` is not a local connection.** It is sometimes described as "WiFi", but it connects to Dansons' servers on the internet, and they pass the messages to your grill. It is the default because it is more reliable than Bluetooth. Most connection problems come from Bluetooth range and Bluetooth adapters. If you do not want to use a cloud server, choose `ble` or `local`.
 
-**`local` is the genuinely local option, but not every grill has it.** It talks to the RPC interface the grill's own firmware serves on your network — no cloud in the path and no Bluetooth range to fight. The ESP-IDF firmware line (versioned `16.x`) serves no HTTP endpoint at all, and the others serve it only when `http.enable` is set on the unit; nothing here can turn it on. The setup form checks by connecting: if no grill answers at the address you give, it says so rather than creating a broken entry.
+**`local` stays on your own network, but not every grill supports it.** It connects to a web interface in the grill's own firmware, so it needs no cloud server and has no Bluetooth range limit. Grills with firmware version `16.x` do not have this interface. Other grills have it only if the `http.enable` setting is on, and this integration cannot turn it on. During setup, the integration tries to connect to the address you give. If no grill answers, it tells you and does not add the grill.
 
 **This integration will set up the following platforms:**
 
@@ -57,39 +57,39 @@ dependency is updated.
 
 ### Entity details
 
-- **Climate (`Grill temperature`):** Current and target temperature, plus HVAC action. Target temperatures snap to the values the control board actually accepts — the board silently ignores anything else. Setting HVAC mode to `off` turns the grill off and leaves the setpoint alone.
-- **Sensor (`MPC`/`P2`–`P4`, or `Probe 1`–`Probe 4`):** Probe temperatures in the grill's current unit. On grills with a meat probe control port, probe 1 is labelled `MPC` to match what is printed by the socket; other grills keep numbered names. Only as many probes as the grill has are enabled.
-- **Number (`… target`):** A target for every probe the board supports, not just the first two. Targets can be set while the probe is unplugged and while the grill is off — they are held and sent when the grill comes on.
-- **Sensor (`Smoker temperature`), disabled by default:** A smoke-box reading, on the 111 of 137 models whose control board reports one — it is a field of its own on the wire, not a second name for the grill temperature. Off by default because what it reads on any particular grill has not been checked against hardware: a combo model with a separate smoke box is not the same appliance as a pellet grill that merely decodes the field. Grills whose board never reports it get no entity at all.
-- **Sensor (`Chamber temperature`) and number (`Chamber setpoint`), both disabled by default:** The same reading and the same control the climate entity offers, in a shape you can override the unit on. Home Assistant resolves a per-entity unit for `sensor` and `number` entities but not for `climate` ones, so if you want the grill in °F while the rest of your Home Assistant is in °C — or the other way round — enable these two and set the unit under each entity's own settings. The climate entity stays whatever you do: it is what voice assistants control and what reports HVAC action. Both controls write through the same place, so moving one moves the other straight away.
-- **Binary sensor (`… target reached`):** One per probe, comparing the probe against its target.
-- **Binary sensor (`Connectivity`):** Stays available so it can report *disconnected*, rather than vanishing along with everything else.
-- **Binary sensor (`Meat probe control`):** Whether the grill has a control port at all.
-- **Binary sensor (errors and state):** Probe, startup, high-temperature, fan, igniter, auger and no-pellets errors, plus live fan, igniter and auger state.
-- **Select (`Grill temperature unit`):** Switches the unit the *grill's own panel* uses. This does not change how Home Assistant displays temperatures — that follows your Home Assistant unit system.
-- **Button (`Restart controller`):** Restarts the WiFi controller, the usual fix when it stops responding.
-- **Button (`Request fast updates`):** Asks the grill to push status every 5 seconds for the next 5 minutes. Does nothing unless the grill is on, and nothing on any path but the relay (`wss`) one, since that is where those pushes go.
-- **Sensor (`Firmware version`, `Controller uptime`, `Controller free memory`):** Diagnostics, read on a slower cadence than grill state.
-- **Switch (`Module power`):** Turns the grill off. Stays available and reports `off` when the grill is off, rather than disappearing.
+- **Climate (`Grill temperature`):** Shows the current temperature, the target temperature, and what the grill is doing. The grill accepts only certain target temperatures and ignores all others, so the integration changes your value to the nearest one that works. If you set the HVAC mode to `off`, the grill turns off and keeps its target temperature.
+- **Sensor (`MPC`/`P2`–`P4`, or `Probe 1`–`Probe 4`):** The probe temperatures, in the unit that the grill uses. If the grill has a meat probe control port, probe 1 is named `MPC`, which is the label next to the port. On other grills, the probes have numbers. Only the probes that your grill has are enabled.
+- **Number (`… target`):** A target temperature for each probe that the grill supports. You can set a target while the probe is unplugged or the grill is off. The integration keeps the target and sends it when the grill comes on.
+- **Sensor (`Smoker temperature`), disabled by default:** The temperature of the smoke box. 111 of the 137 models report this value, and other models do not get this entity. It is separate from the grill temperature. It is disabled because we have not compared the value with a real grill. It may not be useful if your grill has no separate smoke box.
+- **Sensor (`Chamber temperature`) and number (`Chamber setpoint`), both disabled by default:** The same temperature and the same control as the climate entity, but you can choose their unit. Home Assistant lets you choose the unit of a `sensor` or `number` entity, but not of a `climate` entity. For example, you can show the grill in °F while the rest of Home Assistant uses °C. To do this, enable these two entities and choose the unit in the settings of each one. Keep the climate entity as well, because voice assistants use it and it shows what the grill is doing. If you change one of the two controls, the other changes immediately.
+- **Binary sensor (`… target reached`):** One for each probe. It is on when the probe has reached its target.
+- **Binary sensor (`Connectivity`):** Shows whether the grill is connected. It stays available when the grill is disconnected, so you can use it in automations.
+- **Binary sensor (`Meat probe control`):** Shows whether the grill has a meat probe control port.
+- **Binary sensor (errors and state):** Errors for the probes, startup, high temperature, fan, igniter, auger, and empty hopper. There are also sensors that show whether the fan, igniter and auger are on.
+- **Select (`Grill temperature unit`):** Changes the unit on the *grill's own panel*. It does not change the unit in Home Assistant, which comes from your Home Assistant unit system.
+- **Button (`Restart controller`):** Restarts the grill's WiFi controller. Use this if the controller stops responding.
+- **Button (`Request fast updates`):** Asks the grill to send its status every 5 seconds for the next 5 minutes. It works only while the grill is on, and only with the `wss` protocol.
+- **Sensor (`Firmware version`, `Controller uptime`, `Controller free memory`):** Information for finding problems. It is updated less often than the state of the grill.
+- **Switch (`Module power`):** Turns the grill off. When the grill is off, the switch stays available and shows `off`.
 - **Switch (`Prime`):** Runs the auger primer motor, on models that support it.
 
 ### Actions
 
-- **`pitboss.set_grill_password`:** Sets the grill's connection password and stores it in the config entry, so the two cannot drift apart.
-- **`pitboss.start_grill`:** Lights the grill remotely. Refused unless "Allow starting the grill remotely" is enabled in the integration options, and refused while the grill is on, disconnected, or reporting an error such as an empty hopper. Only light a grill you have prepared: lid open, burn pot clear of unburned pellets.
+- **`pitboss.set_grill_password`:** Sets the grill's connection password. It also saves the password in Home Assistant, so that the two are always the same.
+- **`pitboss.start_grill`:** Lights the grill remotely. It works only if you enable "Allow starting the grill remotely" in the integration options. It does not work if the grill is already on, is disconnected, or reports an error such as an empty hopper. Prepare the grill before you light it: open the lid, and make sure that there are no unburned pellets in the burn pot.
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
 
-**Requires Home Assistant 2026.11.0 or newer.** The Marketplace enforces this for you. A
-manual install does not, and on an older release you get one of two failures.
-Before 2026.9.0 the integration does not load at all, with
-`ModuleNotFoundError: probatio` -- the validation library Home Assistant builds
-its forms with, which it only ships from 2026.9.0 onwards. On 2026.9 and
-2026.10 it loads, but the grill thermostat raises `AttributeError:
-_attr_temperature_unit` every time it writes state: the climate entity reports
-temperatures through the `native_temperature_unit` properties Home Assistant
-introduced in 2026.11.0, and on an older release nothing reads them.
+**Requires Home Assistant 2026.11.0 or newer.** The Marketplace checks this for you. A
+manual installation does not. On an older version, you get one of these errors:
+
+- **Before 2026.9.0**, the integration does not load. The error is
+  `ModuleNotFoundError: probatio`. Home Assistant includes this library only from
+  2026.9.0.
+- **On 2026.9 and 2026.10**, the integration loads, but the grill thermostat does not
+  work. The error is `AttributeError: _attr_temperature_unit`. The thermostat needs
+  a feature that Home Assistant added in 2026.11.0.
 
 ### Home Assistant Marketplace
 
@@ -100,11 +100,11 @@ PitBoss is in the official catalog. Click the badge above, or open **Settings** 
 
 ### Manual
 
-1. Using the tool of choice open the directory (folder) for your HA configuration (where you find `configuration.yaml`).
-1. If you do not have a `custom_components` directory (folder) there, you need to create it.
-1. In the `custom_components` directory (folder) create a new folder called `pitboss`.
-1. Download _all_ the files from the `custom_components/pitboss/` directory (folder) in this repository.
-1. Place the files you downloaded in the new directory (folder) you created.
+1. Open the folder that contains your Home Assistant configuration (the folder with `configuration.yaml`).
+1. If there is no `custom_components` folder there, create it.
+1. In the `custom_components` folder, create a new folder called `pitboss`.
+1. Download _all_ the files from the `custom_components/pitboss/` folder in this repository.
+1. Put the files you downloaded in the new `pitboss` folder.
 1. Restart Home Assistant.
 1. In Home Assistant go to **Settings** → **Devices & services**, click **Add integration**, and search for **PitBoss**.
 <!-- ha-marketplace:exclude-end -->
@@ -113,25 +113,25 @@ PitBoss is in the official catalog. Click the badge above, or open **Settings** 
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=pitboss)
 
-Power on your grill and it should be discovered automatically over Bluetooth. Once you
-initiate the setup process, it will ask for your exact grill model so we can properly
-communicate with it. No PitBoss account is needed either way.
+Turn on your grill. Home Assistant should find it automatically over Bluetooth. During
+setup, you choose your exact grill model, because the integration needs it to
+communicate with the grill. You do not need a PitBoss account.
 
-If your grill isn't discovered automatically, you can add it manually by entering its
-device ID. You'll then choose your exact model and, optionally, a connection password
-and how to connect — Bluetooth (`ble`), the vendor relay (`wss`), or the direct local
-connection (`local`), which also asks for the grill's address on your network — see
-[Connection protocols](#connection-protocols) for what that choice means.
+If Home Assistant does not find your grill, you can add it manually with its device ID.
+You then choose your exact model, enter a password if the grill has one, and choose
+how to connect: Bluetooth (`ble`), the vendor's relay server (`wss`), or a direct
+connection on your network (`local`). For `local`, you also enter the grill's network
+address. See [Connection protocols](#connection-protocols) for the differences.
 
-Already set up? You can change the model, password, or connection protocol at any time
-via the integration's "Reconfigure" option, without needing to remove and re-add it.
+To change the model, password, or connection protocol later, use the integration's
+"Reconfigure" option. You do not need to remove the integration and add it again.
 
-If the grill starts rejecting your password, the integration starts a reauthentication
-flow asking you to enter it again, rather than retrying indefinitely. A grill that was
-working gets a few minutes of retries first, because a grill that has just restarted
-can briefly reject the right password. The password you enter is checked against the
-grill when it can be reached (over `wss` or `local`); if the grill is off, or on
-Bluetooth, it is saved and checked when the integration next connects.
+If the grill starts to reject your password, the integration asks you to enter it again.
+If the grill was working before, the integration first tries again for a few minutes,
+because a grill that has just restarted can reject the correct password for a short time.
+With `wss` or `local`, the integration checks your new password with the grill. If the
+grill is off or uses Bluetooth, the integration saves the password and checks it the next
+time it connects.
 
 ## Contributions are welcome!
 

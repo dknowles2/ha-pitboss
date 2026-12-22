@@ -47,7 +47,7 @@ body:
 - type: textarea
   attributes:
     label: Reproduction steps
-    description: "Without steps to reproduce, it will be hard to fix, it is very important that you fill out this part, issues without it will be closed"
+    description: "Tell us how to make the problem happen again. We need this to fix it. We close issues that do not include it."
     value: |
       1.
       2.
@@ -58,7 +58,7 @@ body:
 - type: textarea
   attributes:
     label: "Debug logs"
-    description: "To enable debug logs check this https://www.home-assistant.io/integrations/logger/, this **needs** to include _everything_ from startup of Home Assistant to the point where you encounter the issue."
+    description: "To enable debug logs, see https://www.home-assistant.io/integrations/logger/. Include _everything_ from the start of Home Assistant until the problem happens."
     render: text
   validations:
     required: true

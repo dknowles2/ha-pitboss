@@ -71,10 +71,10 @@ async def test_user_flow_shows_more_info_form(hass: HomeAssistant) -> None:
 
 
 async def test_user_input_is_normalized(hass: HomeAssistant) -> None:
-    """A pasted lowercase or padded ID must not abort a supported grill.
+    """The flow accepts a device ID in lowercase or with spaces around it.
 
-    Real IDs are the uppercase advertised name, and the board lookup is
-    case-sensitive -- " pbl-abc123 " used to hard-abort with unknown_grill.
+    Real IDs are uppercase, and the board search is case-sensitive. Before the
+    correction, " pbl-abc123 " stopped the flow with unknown_grill.
     """
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -119,7 +119,7 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
         CONF_MODEL: "PBV4PS2",
         CONF_PASSWORD: "hunter2",
         CONF_PROTOCOL: PROTOCOL_WSS,
-        # Stored on every entry, empty unless the local protocol is chosen.
+        # All entries have this field. It is empty for the other protocols.
         CONF_HOST: "",
     }
 
@@ -128,11 +128,11 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
 async def test_user_flow_offers_that_control_boards_models(
     hass: HomeAssistant, control_board: str
 ) -> None:
-    """The flow lists the models for the board the grill advertises.
+    """The flow lists the models for the board that the grill advertises.
 
-    PBL2 used to be rewritten to PBL3 because pytboss had no PBL2 definitions,
-    and LBL and LFS aborted the flow outright for the same reason, so a grill
-    could be discovered but not added.
+    Before, pytboss had no definitions for PBL2, LBL and LFS. The flow changed
+    PBL2 to PBL3, and stopped for LBL and LFS. The user could discover such a
+    grill but could not add it.
     """
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -150,10 +150,10 @@ async def test_user_flow_offers_that_control_boards_models(
 
 
 async def test_user_flow_pbl2_is_not_rewritten_to_pbl3(hass: HomeAssistant) -> None:
-    """A PBL2 grill gets PBL2 definitions, not the ones PBL3 ships.
+    """A PBL2 grill uses the PBL2 definitions, not the PBL3 ones.
 
-    The two boards parse temperatures differently, so resolving one as the
-    other is not harmless.
+    The two boards use different formats for temperatures, so the wrong board
+    gives wrong temperatures.
     """
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -244,9 +244,8 @@ async def test_reconfigure_flow_updates_entry(
     mock_wss_conn: Mock,
     mock_pitboss: Mock,
 ) -> None:
-    # Reconfiguring reloads the entry, so the WSS connection and API need to
-    # be mocked (keeping the protocol as WSS) for the reload to succeed
-    # without a real network connection.
+    # A reconfigure reloads the entry. Mock the WSS connection and the API, so
+    # that the reload needs no real network connection. The protocol stays WSS.
     mock_pitboss.get_state.return_value = {}
     entry = _reconfigure_entry()
     entry.add_to_hass(hass)
@@ -272,11 +271,11 @@ async def test_reconfigure_keeps_a_remap_era_entry_editable(
     mock_wss_conn: Mock,
     mock_pitboss: Mock,
 ) -> None:
-    """An entry whose prefix matches no board can still be re-saved.
+    """The user can reconfigure an entry whose prefix matches no board.
 
-    Setup deliberately keeps such entries working by falling back to
-    by-name resolution; reconfigure used to hard-abort with unknown_grill,
-    so their owners could not change a password or protocol at all.
+    The setup finds the model for such an entry by name only. Before the
+    correction, the reconfigure flow stopped with unknown_grill, and the user
+    could not change the password or the protocol.
     """
     mock_pitboss.get_state.return_value = {}
     entry = MockConfigEntry(
@@ -315,18 +314,17 @@ async def test_reconfigure_offers_the_stored_model_off_its_board(
     mock_wss_conn: Mock,
     mock_pitboss: Mock,
 ) -> None:
-    """A stored model missing from the advertised board stays selectable.
+    """The form offers the stored model even if this board does not have it.
 
-    Without it, the form's model list did not contain the entry's own
-    model, and the only submittable choices moved the entry onto a
-    different board's parsing routines.
+    Before the correction, the list did not contain the stored model. The user
+    could only select a model that uses a different board and data format.
     """
     mock_pitboss.get_state.return_value = {}
     entry = MockConfigEntry(
         title="title",
         domain=DOMAIN,
         data={
-            # PBL2 is a real board, but PBV4PS2 is not sold on it.
+            # PBL2 is a real board, but no PBV4PS2 is sold with it.
             CONF_DEVICE_ID: "PBL2-ABC123",
             CONF_MODEL: "PBV4PS2",
             CONF_PASSWORD: "oldpw",
@@ -383,8 +381,7 @@ async def test_reauth_accepts_an_empty_password(
     mock_pitboss: Mock,
     mock_wss_conn: Mock,
 ) -> None:
-    """Clearing the grill's password is supported; the firmware treats an
-    empty one as no authentication at all."""
+    """The user can remove the password. The firmware reads an empty one as none."""
     mock_config_entry.add_to_hass(hass)
 
     result = await mock_config_entry.start_reauth_flow(hass)
@@ -402,7 +399,7 @@ async def test_reauth_checks_the_new_password_against_the_grill(
     mock_pitboss_cls: Mock,
     mock_wss_conn: Mock,
 ) -> None:
-    """With the password typed in, and the call the coordinator polls with."""
+    """The check uses the new password, and the same call as the coordinator."""
     mock_config_entry.add_to_hass(hass)
 
     result = await mock_config_entry.start_reauth_flow(hass)
@@ -423,10 +420,11 @@ async def test_reauth_refuses_a_password_the_grill_rejects(
     mock_pitboss: Mock,
     mock_wss_conn: Mock,
 ) -> None:
-    """A wrong password used to be answered with "successful".
+    """The flow shows an error for a wrong password.
 
-    It was saved, the reload failed on it, and the same repair came straight
-    back -- with nothing to say the password was the problem (#463).
+    Before the correction, the flow saved the password and reported success.
+    The reload then failed, and the same repair came back with no explanation
+    (#463).
     """
     mock_config_entry.add_to_hass(hass)
     mock_pitboss.get_state.side_effect = Unauthorized("Unauthorized", 401)
@@ -439,7 +437,7 @@ async def test_reauth_refuses_a_password_the_grill_rejects(
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_PASSWORD: "wrong_password"}
     assert mock_config_entry.data[CONF_PASSWORD] == "asdfasdf"
-    # The throwaway connection is not left open behind the form.
+    # The flow closes the temporary connection.
     mock_pitboss.stop.assert_awaited_once()
 
     mock_pitboss.get_state.side_effect = None
@@ -469,10 +467,10 @@ async def test_reauth_saves_a_password_it_cannot_check(
     mock_wss_conn: Mock,
     raised: Exception,
 ) -> None:
-    """A grill that is off is no evidence against the password.
+    """The flow saves the password without a check when the grill is off.
 
-    Refusing it would leave the repair unfixable until the grill is on; the
-    reload checks it when the grill next connects.
+    If the flow refused it, the user could not complete the repair until the
+    grill is on. The reload checks the password when the grill connects.
     """
     mock_config_entry.add_to_hass(hass)
     mock_pitboss.get_state.side_effect = raised
@@ -492,7 +490,7 @@ async def test_reauth_saves_a_password_it_cannot_check(
 async def test_reauth_does_not_open_a_second_bluetooth_connection(
     hass: HomeAssistant, mock_pitboss_cls: Mock
 ) -> None:
-    """The loaded entry may hold the only connection the grill allows."""
+    """The loaded entry can hold the only connection that the grill permits."""
     entry = MockConfigEntry(
         title="title",
         domain=DOMAIN,
@@ -521,11 +519,11 @@ async def test_reauth_does_not_open_a_second_bluetooth_connection(
 async def test_model_list_is_built_off_the_event_loop(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Reading the model list parses ~180 kB of JSON off disk.
+    """The flow reads the model list in the executor.
 
-    `async_setup_entry` already hands the equivalent call to the executor.
-    This is the path that pays the cost first, though: on a fresh install
-    there is no entry yet whose setup could have warmed the cache.
+    The first call reads approximately 180 kB of JSON from the disk. On a new
+    installation, this flow makes the first call, because no entry has loaded
+    the file into the cache. `async_setup_entry` does the same.
     """
     loop_thread = threading.current_thread()
     called_on: list[threading.Thread] = []
@@ -565,9 +563,9 @@ async def test_local_protocol_requires_a_host(hass: HomeAssistant) -> None:
 
 
 async def test_local_protocol_checks_the_grill_answers(hass: HomeAssistant) -> None:
-    """Not every grill has the local interface on, and it is per-unit.
+    """The flow connects to the address to check it.
 
-    So the address is validated by trying it rather than by trusting it.
+    The local interface is a setting on each grill, and it can be off.
     """
     with patch(
         "custom_components.pitboss.config_flow.http.HttpConnection", autospec=True
@@ -597,9 +595,9 @@ async def test_local_protocol_checks_the_grill_answers(hass: HomeAssistant) -> N
     ("raised", "expected"),
     [
         (NotConnectedError("nothing there"), "cannot_connect"),
-        # Raw rather than wrapped: the transport races its own deadline
-        # against aiohttp's, and when its `asyncio.timeout` fires first the
-        # failure is a bare TimeoutError, not NotConnectedError.
+        # This error is not a NotConnectedError. The transport and aiohttp each
+        # have a time limit. If the transport's `asyncio.timeout` ends first,
+        # the error is a TimeoutError.
         (TimeoutError(), "cannot_connect"),
         (Unauthorized("Unauthorized", 401), "invalid_auth"),
         (RPCError("Expected a JSON object, got str"), "not_a_grill"),
@@ -608,12 +606,11 @@ async def test_local_protocol_checks_the_grill_answers(hass: HomeAssistant) -> N
 async def test_local_protocol_distinguishes_why_it_failed(
     hass: HomeAssistant, raised: Exception, expected: str
 ) -> None:
-    """The three ways this goes wrong are three different things to say.
+    """Each of the three possible failures has its own error message.
 
-    Nothing listening, a grill that refused us, and something at that address
-    that is not a grill at all -- a mistyped IP landing on a router's admin
-    page answers 200 and HTML. A bare timeout counts as nothing listening,
-    whichever of the transport's two deadlines fired first.
+    The failures are: no answer, a grill that refuses the connection, and a
+    device that is not a grill. For example, a router's admin page answers with
+    status 200 and HTML. A TimeoutError counts as no answer.
     """
     with patch(
         "custom_components.pitboss.config_flow.http.HttpConnection", autospec=True
@@ -668,11 +665,11 @@ async def test_reconfigure_with_the_same_host_does_not_need_the_grill(
     hass: HomeAssistant,
     mock_pitboss: Mock,
 ) -> None:
-    """A password change on a local entry must work with the grill off.
+    """The user can change the password of a local entry when the grill is off.
 
-    The stored address proved itself when it was set; validation exists to
-    catch a new one. Re-checking it here made every reconfigure of a local
-    entry fail with cannot_connect while the grill was powered down.
+    The stored address was checked when the user set it. Before the correction,
+    the flow checked it again, and failed with cannot_connect while the grill
+    was off.
     """
     entry = MockConfigEntry(
         title="title",
@@ -688,10 +685,11 @@ async def test_reconfigure_with_the_same_host_does_not_need_the_grill(
     )
     entry.add_to_hass(hass)
 
-    # One patch covers both the flow's validator and the reload's setup:
-    # config_flow's `http` *is* the pytboss.http module object.
+    # One patch is sufficient for the flow and for the reload, because `http`
+    # in config_flow is the same module object as pytboss.http.
     with patch("pytboss.http.HttpConnection", autospec=True) as mock_http:
-        # The grill is off: any probe would fail. It must not be probed.
+        # The grill is off, so a connection would fail. The flow must not try
+        # one.
         mock_http.return_value.connect.side_effect = NotConnectedError("off")
         mock_pitboss.get_state.return_value = {}
 
@@ -716,7 +714,7 @@ async def test_reconfigure_with_the_same_host_does_not_need_the_grill(
 async def test_reconfigure_with_a_new_host_still_validates(
     hass: HomeAssistant,
 ) -> None:
-    """Changing the address is exactly what validation exists for."""
+    """The flow checks a new address."""
     entry = MockConfigEntry(
         title="title",
         domain=DOMAIN,
@@ -753,7 +751,7 @@ async def test_reconfigure_with_a_new_host_still_validates(
 
 
 async def test_a_host_is_not_required_for_other_protocols(hass: HomeAssistant) -> None:
-    """The field is shown always but only means anything for the local one."""
+    """The form always shows this field, but only the local protocol uses it."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
@@ -769,15 +767,12 @@ async def test_a_host_is_not_required_for_other_protocols(hass: HomeAssistant) -
 
 
 async def test_the_discovery_row_names_the_grill(hass: HomeAssistant) -> None:
-    """A discovered grill must be identifiable before it is set up.
+    """A discovered grill shows its name before it is set up.
 
-    `async_step_bluetooth` sets a `name` title placeholder, but nothing
-    consumed it: with no `flow_title` in the translations the frontend falls
-    back to the integration's own title, so two grills waiting to be
-    configured were two rows both reading "PitBoss". Asserted together
-    because the placeholder and the template that renders it are only
-    correct as a pair -- either one alone silently produces the same
-    fallback.
+    `async_step_bluetooth` sets a `name` placeholder, and `flow_title` in the
+    translations uses it. If one of them is missing, the frontend shows the
+    title of the integration. Two new grills would then have the same title,
+    "PitBoss". The test checks the two together because each needs the other.
     """
     result = await hass.config_entries.flow.async_init(
         DOMAIN,

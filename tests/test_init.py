@@ -59,7 +59,7 @@ async def test_setup_entry_unknown_protocol_errors(
 async def test_setup_entry_unavailable_grill_loads_with_unavailable_entities(
     hass: HomeAssistant, mock_wss_conn: Mock, mock_pitboss: Mock
 ) -> None:
-    """An offline grill finishes setup instead of staying in setup-retry."""
+    """Setup finishes when the grill is off, and does not try again and again."""
     mock_pitboss.start.side_effect = GrillUnavailable("nope")
     mock_pitboss.is_connected.return_value = False
     entry = MockConfigEntry(
@@ -80,7 +80,7 @@ async def test_setup_entry_unavailable_grill_loads_with_unavailable_entities(
     assert entry.state is ConfigEntryState.LOADED
     mock_wss_conn.disconnect.assert_not_awaited()
     mock_pitboss.stop.assert_not_awaited()
-    # Entities exist as unavailable, while Connectivity reports disconnected.
+    # The entities are unavailable, and Connectivity shows disconnected.
     climate_state = hass.states.get("climate.mygrill_grill_temperature")
     assert climate_state is not None
     assert climate_state.state == STATE_UNAVAILABLE
@@ -88,7 +88,7 @@ async def test_setup_entry_unavailable_grill_loads_with_unavailable_entities(
     assert connectivity_state is not None
     assert connectivity_state.state == STATE_OFF
 
-    # Once the grill powers on, a background poll brings entities online.
+    # After the grill comes on, a poll makes the entities available.
     mock_pitboss.start.side_effect = None
     mock_pitboss.is_connected.return_value = True
     mock_pitboss.get_state.return_value = {
@@ -112,13 +112,12 @@ async def test_setup_entry_unavailable_grill_loads_with_unavailable_entities(
 async def test_setup_with_the_grill_off_does_not_wait_on_the_firmware(
     hass: HomeAssistant, mock_wss_conn: Mock, mock_pitboss: Mock
 ) -> None:
-    """The ping decides availability, so nothing slower may run ahead of it.
+    """The ping must come before all slower requests.
 
-    On the cloud relay the socket opens with the grill off, and the only
-    sign it is gone is a command timing out. Setup used to read the firmware
-    version first, on a 30-second default timeout, so every attempt with the
-    grill off sat out that read before the 10-second ping failed it -- and
-    held up Home Assistant's startup for the whole ~40 s.
+    On the cloud relay, the socket opens when the grill is off, and only a
+    command timeout shows that. Before the correction, setup read the firmware
+    version first, with a 30 s time limit. The 10 s ping came after that, so
+    the start of Home Assistant was delayed by approximately 40 s.
     """
     mock_pitboss.ping.side_effect = TimeoutError
     entry = MockConfigEntry(
@@ -144,11 +143,11 @@ async def test_setup_with_the_grill_off_does_not_wait_on_the_firmware(
 async def test_setup_passes_the_advertised_control_board(
     hass: HomeAssistant, mock_wss_conn: Mock, mock_pitboss_cls: Mock
 ) -> None:
-    """The device-id prefix names the board, so setup must resolve with it.
+    """Setup uses the prefix of the device ID to find the control board.
 
-    A few models were sold on two board generations; by name alone pytboss
-    returns the board the vendor lists most recently, which is wrong for
-    every grill on the older one.
+    Some models were sold with two generations of board. With the name only,
+    pytboss returns the board that the vendor listed most recently. That is
+    wrong for each grill that has the older board.
     """
     mock_pitboss_cls.return_value.get_state.return_value = {}
     entry = MockConfigEntry(
@@ -176,11 +175,10 @@ async def test_setup_falls_back_when_the_board_has_no_such_model(
     mock_pitboss_cls: Mock,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """An entry whose prefix and model do not pair keeps today's behaviour.
+    """Setup uses the name only, when the model was never sold with the prefix.
 
-    The board-remap workarounds this repo used to ship could store a model
-    that was never sold under the advertised prefix; those entries resolve
-    by name alone, as every release so far did.
+    Old releases of this repo changed the board name for some grills, so such
+    entries exist. All earlier releases found their model by name only.
     """
     entry = await mock_add_config_entry()  # device id "mygrill"
 
@@ -218,7 +216,7 @@ async def test_setup_entry_ble_connects_and_forwards_platforms(
 async def test_setup_entry_local_connects_and_forwards_platforms(
     hass: HomeAssistant, mock_pitboss: Mock
 ) -> None:
-    """The local protocol builds an HttpConnection on the shared session."""
+    """The local protocol uses an HttpConnection with the shared session."""
     with patch("pytboss.http.HttpConnection", autospec=True) as mock_http_cls:
         mock_pitboss.get_state.return_value = {}
 
@@ -240,14 +238,15 @@ async def test_setup_entry_local_connects_and_forwards_platforms(
 
     assert entry.state is ConfigEntryState.LOADED
     assert mock_http_cls.call_args.args == ("192.168.1.50",)
-    # The shared Home Assistant session, so disconnect() must not close it.
+    # This is the shared Home Assistant session, so disconnect() must not close
+    # it.
     assert mock_http_cls.call_args.kwargs["session"] is not None
 
 
 async def test_setup_entry_ble_offline_loads_and_reconnects_on_advertisement(
     hass: HomeAssistant, mock_pitboss: Mock
 ) -> None:
-    """A powered-off BLE grill finishes setup and connects when it advertises."""
+    """Setup finishes when a BLE grill is off. It connects when it advertises."""
     registered_callbacks: list[bluetooth.BluetoothCallback] = []
 
     def capture_callback(_hass, cb, _matcher, _mode):
@@ -286,7 +285,7 @@ async def test_setup_entry_ble_offline_loads_and_reconnects_on_advertisement(
         assert climate_state is not None
         assert climate_state.state == STATE_UNAVAILABLE
 
-        # Simulate the grill powering on and advertising over Bluetooth.
+        # Simulate a grill that comes on and advertises over Bluetooth.
         async def connect_side_effect(_device):
             mock_ble_conn.is_connected.return_value = True
             mock_pitboss.is_connected.return_value = True
@@ -312,7 +311,7 @@ async def test_setup_entry_ble_offline_loads_and_reconnects_on_advertisement(
 async def test_setup_entry_ble_without_adapter_raises_not_ready(
     hass: HomeAssistant, mock_pitboss: Mock
 ) -> None:
-    """A missing Bluetooth adapter is a real fault and stays in setup-retry."""
+    """A missing Bluetooth adapter is a real fault, so setup tries again."""
     with patch(
         "homeassistant.components.bluetooth.async_scanner_count",
         return_value=0,
@@ -338,7 +337,7 @@ async def test_setup_entry_ble_without_adapter_raises_not_ready(
 async def test_setup_entry_local_offline_loads_with_unavailable_entities(
     hass: HomeAssistant, mock_pitboss: Mock
 ) -> None:
-    """A powered-off local HTTP grill finishes setup and retries on poll."""
+    """Setup finishes when a local HTTP grill is off, and a poll tries again."""
     with patch("pytboss.http.HttpConnection", autospec=True):
         mock_pitboss.start.side_effect = NotConnectedError("no answer")
         mock_pitboss.is_connected.return_value = False
@@ -369,11 +368,11 @@ async def test_changing_a_live_option_does_not_reload_the_entry(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Every current option is read live, so saving one must not reload.
+    """A change to an option does not reload the entry.
 
-    A reload is not free: on Bluetooth it waits for the grill to advertise
-    again, so flipping a toggle while the grill was asleep took the whole
-    integration down until the grill next woke up.
+    The code reads each option when it uses it. On Bluetooth, a reload must
+    wait until the grill advertises again. If the grill is asleep, all entities
+    would be unavailable until it wakes up.
     """
     entry = await mock_add_config_entry()
     coordinator_before = hass.data[DOMAIN][entry.entry_id]
@@ -417,7 +416,7 @@ async def test_unload_entry_stops_api(
 async def test_setup_entry_releases_transport_on_unexpected_error(
     hass: HomeAssistant, mock_wss_conn: Mock, mock_pitboss: Mock
 ) -> None:
-    """Any first-refresh failure releases the transport, not just not-ready."""
+    """Each failure of the first refresh releases the transport."""
     entry = MockConfigEntry(
         title="title",
         domain=DOMAIN,
@@ -447,11 +446,10 @@ async def test_setup_entry_releases_transport_on_unexpected_error(
 async def test_a_rejected_password_asks_for_a_new_one(
     hass: HomeAssistant, mock_pitboss: Mock, mock_wss_conn: Mock
 ) -> None:
-    """Retrying cannot fix a wrong password.
+    """A wrong password starts a reauth flow.
 
-    On a transport where `PB.GetState` is itself password-gated a stale
-    password takes the whole integration down, so the entry goes into
-    reauth rather than retrying forever.
+    A retry cannot correct a wrong password. On a transport where `PB.GetState`
+    needs the password, no poll can succeed.
     """
     mock_pitboss.get_state.side_effect = Unauthorized("Unauthorized", 401)
 
@@ -478,7 +476,7 @@ async def test_a_rejected_password_asks_for_a_new_one(
 async def test_other_rpc_errors_do_not_ask_for_a_password(
     hass: HomeAssistant, mock_pitboss: Mock, mock_wss_conn: Mock
 ) -> None:
-    """Only a 401 means the password is wrong."""
+    """Only a 401 error means that the password is wrong."""
     mock_pitboss.get_state.side_effect = RPCError("something else", -1)
 
     entry = MockConfigEntry(
@@ -504,7 +502,7 @@ async def test_the_poll_interval_follows_the_grill(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Poll hard while the grill runs, back off in standby."""
+    """Poll frequently while the grill is on, and less frequently in standby."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     assert coordinator.update_interval == STANDBY_SCAN_INTERVAL
@@ -522,10 +520,10 @@ async def test_a_partial_frame_does_not_change_the_interval(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The board answers with two frames and clears them independently.
+    """A frame without `moduleIsOn` does not mean that the grill is off.
 
-    A frame carrying no `moduleIsOn` must not read as "the grill is off" --
-    the merged state is what decides, not the frame in isolation.
+    The board answers with two frames and clears them separately. The poll
+    interval must depend on the merged state, not on one frame.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -541,12 +539,11 @@ async def test_setup_fails_permanently_for_a_model_not_in_the_catalogue(
     hass: HomeAssistant,
     model: str,
 ) -> None:
-    """Retrying cannot introduce a model to the catalogue.
+    """Setup stops for an unknown model, and does not try again.
 
-    The fallback to resolving by name alone is for entries whose prefix and
-    model do not pair. When that fails too the model itself is unknown, and
-    `api.start()` would raise the same thing on every retry -- so the entry
-    has to stop and ask, rather than back off forever.
+    Setup first uses the prefix and the name, and then the name only. If the
+    two searches fail, the model is unknown and a retry cannot help. The user
+    must reconfigure the entry.
     """
     entry = MockConfigEntry(
         title="title",
