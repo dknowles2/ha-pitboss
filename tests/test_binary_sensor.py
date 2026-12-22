@@ -21,8 +21,8 @@ def _entity_id(name: str) -> str:
     return f"binary_sensor.mygrill_{name.lower().replace(' ', '_')}"
 
 
-# Spelled out rather than computed with `probe_label`, so that a wrong label
-# is a test failure instead of a quietly updated expectation.
+# These names are literals. If we used `probe_label` here, a wrong label would
+# not fail the test.
 PROBE_ERROR_NAMES = {"err1": "MPC error", "err2": "P2 error", "err3": "P3 error"}
 
 
@@ -33,8 +33,8 @@ async def test_creates_all_entities(
 ) -> None:
     await mock_add_config_entry()
     for description in ENTITY_DESCRIPTIONS:
-        # The probe error sensors carry no description name: the entity sets
-        # `_attr_name` from the port label, which takes precedence anyway.
+        # The probe error sensors have no name in their description. The entity
+        # sets `_attr_name` from the port label.
         if description.key in PROBE_ERROR_KEYS:
             name = PROBE_ERROR_NAMES[description.key]
         else:
@@ -80,7 +80,7 @@ async def test_fan_and_igniter_report_their_state(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Both are already decoded by pytboss; they just were not exposed."""
+    """pytboss decodes the two values, and the integration makes entities for them."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"fanState": True, "hotState": False})
@@ -100,7 +100,7 @@ async def test_connectivity_reports_offline_instead_of_vanishing(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """It must stay available while disconnected, or it can't say so."""
+    """The sensor stays available when the grill is disconnected."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     mock_pitboss.is_connected.return_value = True
@@ -124,12 +124,11 @@ async def test_connectivity_follows_the_grill_not_just_the_socket(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """A connected transport whose grill stops answering is not reachable.
+    """The sensor is off when the transport is connected but the grill is silent.
 
-    On the cloud protocol `is_connected()` reflects the socket to the
-    vendor's relay, which stays open whether or not the grill is behind
-    it -- a powered-off grill read as "connected" until this check also
-    asked whether polls succeed.
+    With the cloud protocol, `is_connected()` only shows that the socket to the
+    vendor's relay is open. The relay keeps it open when the grill is off. The
+    sensor must also check that the polls are successful.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -152,7 +151,7 @@ async def test_a_target_reached_sensor_per_probe(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """PBV4PS2 has two probes, so there is no third or fourth."""
+    """PBV4PS2 has two probes, so there is no third or fourth sensor."""
     await mock_add_config_entry()
     assert hass.states.get(_entity_id("MPC target reached")) is not None
     assert hass.states.get(_entity_id("P2 target reached")) is not None
@@ -185,22 +184,22 @@ async def test_target_reached_is_off_rather_than_unknown(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """An automation on off-to-on cannot trigger out of `unknown`.
+    """The sensor is `off` when there is no probe or no target.
 
-    So an unplugged probe, or one with no target, reads `off` rather than
-    reporting that it does not know.
+    An automation that waits for a change from off to on cannot start from
+    `unknown`.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # Probe plugged in, no target anywhere.
+    # The probe is plugged in, but there is no target.
     coordinator.async_set_updated_data({"p2Temp": 70})
     await hass.async_block_till_done()
     state = hass.states.get(_entity_id("P2 target reached"))
     assert state is not None
     assert state.state == "off"
 
-    # Target set, no probe in the port.
+    # There is a target, but no probe in the port.
     coordinator.restored_targets[2] = 165
     coordinator.async_set_updated_data({"p2Temp": None})
     await hass.async_block_till_done()
@@ -214,7 +213,7 @@ async def test_target_reached_uses_a_target_the_grill_does_not_report(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The point of the sensor: probes the grill raises nothing for."""
+    """The sensor works for the probes that the grill gives no signal for."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.restored_targets[2] = 165
@@ -237,7 +236,7 @@ async def test_meat_probe_control_sensor(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """PBV4PS2 has a control port, so it reads `on`."""
+    """PBV4PS2 has a control port, so the sensor is `on`."""
     await mock_add_config_entry()
     state = hass.states.get(_entity_id("Meat probe control"))
     assert state is not None
@@ -250,7 +249,10 @@ async def test_meat_probe_control_sensor_without_a_control_port(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The module parametrizes `model`, so the spec is swapped instead."""
+    """The sensor is `off` for a grill without a control port.
+
+    This module sets `model` with a parameter, so this test replaces the spec.
+    """
     mock_pitboss.spec = replace(mock_pitboss.spec, has_mpc=False)
 
     await mock_add_config_entry()
@@ -266,7 +268,7 @@ async def test_meat_probe_control_stays_available_while_disconnected(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """It answers a question about the model, not about the connection."""
+    """The value depends on the model, not on the connection."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     mock_pitboss.is_connected.return_value = False
@@ -283,17 +285,15 @@ async def test_a_flag_the_board_never_reports_gets_no_entity(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """PBM2 has no `erL` in either parsing routine.
+    """There is no "Startup error" sensor for PBM2, which does not report `erL`.
 
-    The sensor was created anyway and sat unknown for the life of the entry,
-    since the merged state never carries the key. `erL` is the only one of
-    these flags that is not universal today; the gate is written against
-    what the board reports rather than against that fact, so a definitions
-    refresh is followed without a change here.
+    If the sensor existed, it would always be unknown. `erL` is the only flag
+    that some boards do not report now. The code asks the board, so a change to
+    the pytboss definitions needs no change here.
     """
     await mock_add_config_entry()
     assert hass.states.get(_entity_id("Startup error")) is None
-    # The rest still arrive: this must not thin out the platform.
+    # The other sensors must still exist.
     assert hass.states.get(_entity_id("Fan error")) is not None
     assert hass.states.get(_entity_id("Igniter error")) is not None
 
@@ -304,14 +304,12 @@ async def test_the_stale_row_from_an_earlier_release_is_removed(
     mock_config_entry: MockConfigEntry,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The boards this affects are the ones already running.
+    """The integration removes an old `startup_error` entity from the registry.
 
-    Their `startup_error` row is already in the registry, and Home Assistant
-    keeps a row whose entity stops being created -- rendering it as
-    unavailable rather than dropping it, with manual deletion the only way
-    out. Not creating the entity alone would turn "permanently unknown" into
-    "permanently unavailable" for exactly the installs this is meant to fix,
-    so the row is removed too. Seeding it is the only way this path runs.
+    Existing installations already have this entity. If we only stop creating
+    it, Home Assistant keeps the registry entry and shows it as unavailable.
+    The user would then have to delete it. This test adds the entry first,
+    because the code runs only when the entry exists.
     """
     registry = er.async_get(hass)
     mock_config_entry.add_to_hass(hass)
@@ -327,7 +325,7 @@ async def test_the_stale_row_from_an_earlier_release_is_removed(
     await mock_add_config_entry()
 
     assert registry.async_get(stale.entity_id) is None
-    # A flag the board does report keeps its row.
+    # The entity stays for a flag that the board reports.
     assert (
         registry.async_get_entity_id(
             "binary_sensor", DOMAIN, f"fanErr_{mock_config_entry.unique_id}"
@@ -342,12 +340,11 @@ async def test_target_reached_ignores_a_target_at_the_minimum(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Plugging a probe into a cold grill used to light this sensor.
+    """The sensor stays off when a probe is plugged into a cold grill.
 
-    The board reports 50 F for a probe it is not working to, and a probe
-    sitting in a room is warmer than that, so the sensor came on the moment
-    one was plugged in -- reporting the probe's presence rather than the
-    meat's temperature.
+    The board reports 50 °F as the target of a probe that has no target. A
+    probe at room temperature is warmer than that. Before the correction, the
+    sensor came on as soon as the user plugged in a probe.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]

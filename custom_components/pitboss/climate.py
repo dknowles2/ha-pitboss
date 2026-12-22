@@ -24,14 +24,14 @@ from .entity import BaseEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ):
-    """Setup climate platform."""
+    """Set up the climate platform."""
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     assert entry.unique_id is not None
     async_add_entities([GrillClimate(coordinator, entry.unique_id)])
 
 
 class GrillClimate(BaseEntity, ClimateEntity):
-    """PitBoss climate class for the grill."""
+    """Controls the temperature of the grill."""
 
     _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]  # noqa: RUF012
     _attr_supported_features = (
@@ -56,10 +56,10 @@ class GrillClimate(BaseEntity, ClimateEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, list[float]] | None:
-        """Publish the setpoints the board accepts.
+        """Return the setpoints that the board accepts.
 
-        The board silently ignores anything else, so a dashboard offering a
-        free slider is misleading. This lets one offer only what works.
+        The board ignores all other values and gives no error. A dashboard can
+        use this list to offer only the values that work.
         """
         if accepted := self._accepted_setpoints:
             return {"allowed_setpoints": accepted}
@@ -74,42 +74,41 @@ class GrillClimate(BaseEntity, ClimateEntity):
 
     @property
     def min_temp(self) -> float:
-        # The setpoint list, with nothing behind it. A fallback on
-        # `spec.min_temp` used to sit here, but every catalogued grill has
-        # increments in both units, and a grill without them cannot even be
-        # constructed -- `Grill.from_dict` raises parsing the empty
-        # increment string long before an entity exists. The bounds come
-        # from the same list that feeds `allowed_setpoints` and the snap,
-        # so all three always agree.
+        # The limits come from the setpoint list, and there is no fallback. All
+        # grills in the catalogue have a list for each unit. `Grill.from_dict`
+        # raises an error for a grill without one, so no entity can exist for
+        # it. `allowed_setpoints` and the rounding use the same list, so the
+        # three always agree.
         return min(self._accepted_setpoints)
 
     @property
     def max_temp(self) -> float:
         return max(self._accepted_setpoints)
 
-    # The three `native_` properties below are the unit the grill itself
-    # reports in and the readings in that unit; Home Assistant converts them
-    # to whatever the user's system displays. The state attributes keep their
-    # old names (`current_temperature`, `temperature`) -- only the entity-side
-    # properties were renamed, in 2026.11. `temperature_unit`,
-    # `current_temperature` and `target_temperature` are `Final` on
-    # ClimateEntity now and go away in 2027.11, so overriding them is a mypy
-    # error rather than a deprecation warning.
+    # The three `native_` properties below give the unit that the grill uses,
+    # and the temperatures in that unit. Home Assistant converts them to the
+    # user's unit.
+    #
+    # Home Assistant 2026.11 renamed these properties. The state attributes
+    # keep their old names (`current_temperature` and `temperature`). The old
+    # properties `temperature_unit`, `current_temperature` and
+    # `target_temperature` are now `Final` on ClimateEntity, so mypy reports an
+    # error if you override them. Home Assistant 2027.11 removes them.
     @property
     def native_temperature_unit(self) -> str:
-        # Absent defaults to Fahrenheit -- the same default pytboss snaps
-        # setpoints with, so the unit shown and the unit commanded agree
-        # even on a state built from a status frame alone.
+        # If the flag is absent, use Fahrenheit. pytboss uses the same default
+        # when it rounds setpoints. Thus the unit that we show and the unit
+        # that we send agree, even when the state contains only a status frame.
         if (data := self.coordinator.data) and not data.get("isFahrenheit", True):
             return UnitOfTemperature.CELSIUS
         return UnitOfTemperature.FAHRENHEIT
 
     @property
     def native_current_temperature(self) -> float | None:
-        # Checked for None, not just presence: the boards' own parsing
-        # routines put null on the wire for the no-reading sentinel (960),
-        # the same way an unplugged probe reads. `float(None)` would raise
-        # on every state write for as long as the chamber sensor is out.
+        # Check for None, not only for a missing key. The board sends 960 when
+        # it has no reading, and the parsing routine changes that to null. An
+        # unplugged probe gives the same result. `float(None)` would raise an
+        # error on each state update.
         if (data := self.coordinator.data) and (
             temp := data.get("grillTemp")
         ) is not None:
@@ -118,12 +117,12 @@ class GrillClimate(BaseEntity, ClimateEntity):
 
     @property
     def native_target_temperature(self) -> float | None:
-        """The grill's setpoint, or the one just asked for.
+        """The setpoint of the grill, or the one that the user just requested.
 
-        Held by the coordinator rather than here: the grill setpoint number
-        is a second control over the same setting, and a value held by
-        whichever control happened to be used would leave the other showing
-        the previous setpoint for the length of the settle window.
+        The coordinator holds the requested value because the grill setpoint
+        number controls the same setting. If each entity held its own value,
+        the other entity would show the old setpoint until the settle period
+        ends.
         """
         return self.coordinator.grill_setpoint()
 
@@ -134,9 +133,9 @@ class GrillClimate(BaseEntity, ClimateEntity):
 
     async def async_turn_off(self) -> None:
         """Turn off the grill."""
-        # Deliberately does not touch the setpoint. It is the user's
-        # setting, it has no effect while the grill is off, and it is what
-        # the grill will use next time it is lit.
+        # Do not change the setpoint. It is the user's setting. It has no
+        # effect while the grill is off, and the grill uses it the next time it
+        # is lit.
         await self.coordinator.api.turn_grill_off()
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:

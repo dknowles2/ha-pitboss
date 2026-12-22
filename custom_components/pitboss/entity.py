@@ -1,4 +1,4 @@
-"""BaseEntity class"""
+"""Base entity for PitBoss."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from .coordinator import PitBossDataUpdateCoordinator
 
 
 class BaseEntity(CoordinatorEntity[PitBossDataUpdateCoordinator]):
-    """Base entity class."""
+    """Base class for all PitBoss entities."""
 
     _attr_has_entity_name = True
 
@@ -22,7 +22,7 @@ class BaseEntity(CoordinatorEntity[PitBossDataUpdateCoordinator]):
 
     @property
     def available(self) -> bool:
-        """Return if entity is available."""
+        """Return whether the entity is available."""
         return (
             super().available
             and bool(self.coordinator.api)

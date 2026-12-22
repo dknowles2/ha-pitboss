@@ -98,15 +98,15 @@ def _connect_ble(
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the integration.
 
-    Actions belong to the integration rather than to any one grill, so they
-    are registered once here instead of per config entry.
+    The actions belong to the integration, not to one grill. Thus this function
+    registers them one time, and not for each config entry.
     """
     async_register_services(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up this integration using UI."""
+    """Set up one grill from its config entry."""
     hass.data.setdefault(DOMAIN, {})
     device_id = entry.data[CONF_DEVICE_ID]
     model = entry.data[CONF_MODEL]
@@ -126,17 +126,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     else:
         raise ValueError(f"Unknown protocol: {protocol}")
 
-    # The prefix the grill advertises names its control board, and a few
-    # models were sold on two board generations that do not parse alike.
-    # Resolving by model name alone picks the board the vendor lists most
-    # recently, which is the wrong one for every grill on the older board.
+    # The prefix in the device ID gives the name of the control board. Some
+    # models were sold with two generations of board, and the two boards use
+    # different data formats. A search by model name only returns the board
+    # that the vendor listed most recently. That is the wrong board for each
+    # grill that has the older one.
     control_board: str | None = device_id.split("-")[0]
     try:
         spec = await hass.async_add_executor_job(grills.get_grill, model, control_board)
     except InvalidGrill:
-        # An entry from the era of board remapping can hold a model that was
-        # never sold under the advertised prefix. Resolving by name alone is
-        # what every release so far did, so those keep working unchanged.
+        # Old releases changed the board name for some grills. An entry from
+        # one of those releases can contain a model that was never sold with
+        # this prefix. For these entries, find the model by name only, as all
+        # earlier releases did.
         LOGGER.warning(
             "Model %s has no variant on control board %s; "
             "using the vendor's latest listing for it",
@@ -147,15 +149,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         try:
             spec = await hass.async_add_executor_job(grills.get_grill, model, None)
         except InvalidGrill as ex:
-            # Not "not ready": `api.start()` would raise this again on every
-            # retry, and no amount of waiting introduces a model to the
-            # catalogue. Asking the user to reconfigure is the only way out.
+            # Do not raise ConfigEntryNotReady here. A retry cannot help,
+            # because pytboss does not know this model. The user must
+            # reconfigure the entry.
             raise ConfigEntryError(f"Unknown grill model: {model}") from ex
 
-    # Constructed inline: since spec resolution moved into `start()`, the
-    # constructor only assigns attributes. Pre-populating `spec` lets platforms
-    # create entities even when the grill is powered off and `start()` has not
-    # yet succeeded.
+    # This constructor only sets attributes. `start()` finds the grill
+    # specification. We set `spec` here so that the platforms can create
+    # entities when the grill is off and `start()` is not yet successful.
     pitboss = api.PitBoss(conn, model, password=password, control_board=control_board)
     if getattr(pitboss, "spec", None) is None:
         pitboss.spec = spec
@@ -169,8 +170,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         device_info,
         pitboss,
-        # HTTP is request/response: no background reconnect exists, so the
-        # poll loop has to be the one to re-establish a dropped grill.
+        # HTTP has no background task that connects again. Thus the poll must
+        # do it.
         reconnect_on_poll=protocol == PROTOCOL_LOCAL,
     )
     try:
@@ -183,20 +184,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await conn.disconnect()
             await pitboss.stop()
             raise
-        # A grill that is powered off or unplugged is its ordinary state,
-        # not a broken integration. Keep the transport and coordinator alive
-        # so entities load as unavailable and come online automatically when
-        # the grill is powered on.
+        # It is normal for a grill to be off or unplugged. Keep the transport
+        # and the coordinator. The entities load as unavailable, and become
+        # available when the grill comes on.
         LOGGER.debug(
             "Grill %s is not reachable at setup (%s); continuing in background",
             device_id,
             ex.__cause__ or ex,
         )
     except Exception:
-        # Any other failure (such as ConfigEntryAuthFailed or an unexpected
-        # error) aborts the setup, so the transport has to be released.
-        # Catching only ConfigEntryNotReady stranded the socket and its
-        # receive task on every other error, and each retry added another.
+        # All other errors stop the setup, for example ConfigEntryAuthFailed.
+        # Release the transport for each of them. If we do not, the socket and
+        # its receive task stay open, and each retry adds one more.
         hass.data[DOMAIN].pop(entry.entry_id, None)
         await conn.disconnect()
         await pitboss.stop()
@@ -208,19 +207,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 RELOAD_OPTIONS: frozenset[str] = frozenset()
-"""Options whose change requires reloading the entry.
+"""Options that need a reload of the entry when they change.
 
-Empty because every option that exists today -- the remote-start toggle --
-is read live where it is used. An option that fixes something at entity
-registration (a display unit, a polling interval baked into the
-coordinator) belongs in this set when it is added.
+This set is empty because the only option, remote start, is read each time it
+is used. Add an option here if its value is fixed when the entities are
+created. Examples are a display unit or a poll interval.
 
-The set exists because reloading unconditionally has a real cost: on
-Bluetooth a reload waits for the grill to advertise again, so flipping a
-toggle while the grill was asleep took the whole integration down --
-entities and all -- until the grill next woke up. The listener stays
-registered so a future option cannot forget to think about this; it just
-reloads only when the option asks for it.
+Do not reload for all options. On Bluetooth, a reload must wait until the grill
+advertises again. If the grill is asleep, all entities are unavailable until it
+wakes up.
 """
 
 
@@ -231,13 +226,12 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Handle removal of an entry."""
+    """Unload the entry and release its resources."""
     if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN].pop(
             entry.entry_id
         )
-        # The coordinator holds a settle timer of its own, which nothing else
-        # unschedules on unload.
+        # The coordinator has its own timer. Only this call cancels it.
         await coordinator.async_shutdown()
         await coordinator.api.stop()
     return unloaded

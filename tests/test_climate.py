@@ -22,9 +22,9 @@ from custom_components.pitboss.coordinator import PitBossDataUpdateCoordinator
 ENTITY_ID = "climate.mygrill_grill_temperature"
 
 
-# PB2180LK publishes min_temp as "Smoke" (None in the spec), which is why a
-# fallback used to exist here. The bounds come from the setpoint list alone
-# now -- its list starts at 160, the board's real floor.
+# For PB2180LK, min_temp is "Smoke", which is None in the spec. The limits come
+# only from the setpoint list. The first value in its list is 160, which is the
+# real minimum of the board.
 @pytest.mark.parametrize("model,want", [("PBV4PS2", 130), ("PB2180LK", 160)])
 async def test_min_temp(
     hass: HomeAssistant,
@@ -78,7 +78,8 @@ async def test_current_and_target_temperature(
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # No data yet: entity is unavailable, so these attributes are absent.
+    # There is no data yet. The entity is unavailable and has no such
+    # attributes.
     state = hass.states.get(ENTITY_ID)
     assert state is not None
     assert state.attributes.get("current_temperature") is None
@@ -99,11 +100,11 @@ async def test_a_null_reading_is_unknown_not_a_crash(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """The boards put null on the wire for the no-reading sentinel (960).
+    """The temperature is unknown when the board sends 960, "no reading".
 
-    The same convertTemperature routine that gives an unplugged probe its
-    None gives the chamber sensor one too. Coercing that with float() raised
-    on every state write for as long as the sensor was out.
+    The `convertTemperature` routine changes 960 to None for the chamber sensor
+    and for an unplugged probe. Before the correction, float() raised an error
+    on each state update while the sensor was disconnected.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -124,11 +125,12 @@ async def test_absent_unit_flag_reads_as_fahrenheit(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """A state built from a status frame alone carries no isFahrenheit.
+    """The unit is Fahrenheit when the state has no isFahrenheit flag.
 
-    Most boards emit the flag only in the temperatures frame. The entity
-    must default to the unit pytboss snaps commands with -- Fahrenheit --
-    or the unit shown and the unit commanded disagree for the window.
+    On most boards, only the temperatures frame contains the flag. pytboss uses
+    Fahrenheit as the default when it rounds setpoints. The entity must use the
+    same default, or the unit that we show and the unit that we send are
+    different.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -137,7 +139,7 @@ async def test_absent_unit_flag_reads_as_fahrenheit(
 
     state = hass.states.get(ENTITY_ID)
     assert state is not None
-    # The Fahrenheit step; the Celsius default read this as 1.0.
+    # This is the step for Fahrenheit. The step for Celsius is 1.0.
     assert state.attributes["target_temp_step"] == 5.0
 
 
@@ -190,9 +192,9 @@ async def test_set_temperature(
         {"entity_id": ENTITY_ID, "temperature": 275},
         blocking=True,
     )
-    # PBV4PS2's board takes setpoints in tens; 275 is not on its list. The
-    # entity snaps with the same arithmetic pytboss does, so what is sent --
-    # and shown -- is the value the board will actually report.
+    # The PBV4PS2 board accepts setpoints in steps of ten, so it does not
+    # accept 275. The entity rounds in the same way as pytboss. Thus we send
+    # and show the value that the board will report.
     mock_pitboss.set_grill_temperature.assert_awaited_once_with(270)
 
     state = hass.states.get(ENTITY_ID)
@@ -206,12 +208,12 @@ async def test_the_setpoint_holds_until_the_grill_confirms_it(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """The board wipes its status when it forwards a command to the MCU.
+    """The entity holds the requested setpoint until the grill reports it.
 
-    So the poll right after a set still carries the old setpoint, and the
-    slider snapped back to it. The asked-for value holds until the grill
-    reports it -- or until the settle window ends, after which the grill's
-    own answer wins, whatever it is.
+    The board clears its status when it sends a command to the MCU. The next
+    poll still contains the old setpoint, and the slider went back to it. The
+    entity must hold the requested value until the grill reports it, or until
+    the settle period ends. After that, the entity shows the grill's value.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -227,7 +229,7 @@ async def test_the_setpoint_holds_until_the_grill_confirms_it(
         blocking=True,
     )
 
-    # A poll lands still carrying the old setpoint; the asked-for one holds.
+    # A poll returns the old setpoint. The entity holds the requested one.
     coordinator.async_set_updated_data(
         {"moduleIsOn": True, "isFahrenheit": True, "grillSetTemp": 250}
     )
@@ -236,7 +238,7 @@ async def test_the_setpoint_holds_until_the_grill_confirms_it(
     assert state is not None
     assert state.attributes["temperature"] == 300.0
 
-    # The grill reports the new setpoint; from here it is the source again.
+    # The grill reports the new setpoint. From now on, use the grill's value.
     coordinator.async_set_updated_data(
         {"moduleIsOn": True, "isFahrenheit": True, "grillSetTemp": 300}
     )
@@ -260,11 +262,11 @@ async def test_a_unit_change_invalidates_the_held_setpoint(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """225 held from a Fahrenheit set must not be shown as 225 C.
+    """A request for 225 °F must not show as 225 °C.
 
-    If the grill's unit flips inside the settle window, the held number is
-    meaningless in the new unit; the grill's own report wins immediately
-    rather than at the end of the window.
+    If the grill's unit changes during the settle period, the requested number
+    is wrong in the new unit. The entity must show the grill's value
+    immediately.
     """
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
@@ -280,18 +282,18 @@ async def test_a_unit_change_invalidates_the_held_setpoint(
         blocking=True,
     )
 
-    # 100 C rather than a value near the pre-flip setpoint: 121 C lands on
-    # 249.8 F, which rounds to the 250 this test started from, so a code
-    # path that wrongly kept the old data would have been indistinguishable
-    # from the right answer. 100 C is 212 F exactly, which is neither the
-    # stale held 300 nor the pre-flip 250.
+    # Use 100 °C, which is exactly 212 °F. That is different from the held
+    # value of 300 and from the first value of 250. Do not use 121 °C. It is
+    # 249.8 °F, which rounds to 250, so the test could not detect code that
+    # kept the old data.
     coordinator.async_set_updated_data(
         {"moduleIsOn": True, "isFahrenheit": False, "grillSetTemp": 100}
     )
     await hass.async_block_till_done()
     state = hass.states.get(ENTITY_ID)
     assert state is not None
-    # 100 C converted for the imperial-unit test HA, not the stale 300.
+    # This is 100 °C in Fahrenheit, because the test uses imperial units. It is
+    # not the old value of 300.
     assert state.attributes["temperature"] == 212.0
 
 
@@ -301,7 +303,7 @@ async def test_an_unconfirmed_setpoint_expires_with_the_settle_window(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """If the grill never takes the value, the entity stops asserting it."""
+    """If the grill does not accept the value, the entity stops showing it."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data(
@@ -328,7 +330,7 @@ async def test_an_unconfirmed_setpoint_expires_with_the_settle_window(
     state = hass.states.get(ENTITY_ID)
     assert state is not None
     assert state.attributes["temperature"] == 250.0
-    # The window also asks the grill again rather than waiting out the poll.
+    # At the end of the settle period, we also read the grill again.
     assert mock_pitboss.get_state.await_count >= 1
 
 
@@ -350,7 +352,8 @@ async def test_turn_off(
         blocking=True,
     )
     mock_pitboss.turn_grill_off.assert_awaited_once()
-    # The setpoint belongs to the user; turning off must not rewrite it.
+    # The setpoint is the user's setting. Do not change it when the grill goes
+    # off.
     mock_pitboss.set_grill_temperature.assert_not_awaited()
 
 
@@ -362,7 +365,7 @@ async def test_hvac_mode(
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # No data yet: entity is unavailable.
+    # There is no data yet, so the entity is unavailable.
     state = hass.states.get(ENTITY_ID)
     assert state is not None
     assert state.state == "unavailable"
@@ -425,7 +428,7 @@ async def test_bounds_come_from_the_boards_setpoints(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """Fahrenheit bounds are the first and last accepted setpoints."""
+    """The Fahrenheit limits are the first and the last accepted setpoints."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"isFahrenheit": True})
@@ -445,7 +448,7 @@ async def test_celsius_setpoints_use_the_boards_own_conversion(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """floor((F - 32) / 1.8), matching the boards that convert in their JS."""
+    """The Celsius list uses floor((F - 32) / 1.8), as the boards do."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"isFahrenheit": False})

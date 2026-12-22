@@ -35,7 +35,7 @@ async def test_availability_and_is_on(
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
 
-    # No data: unavailable.
+    # There is no data, so the entity is unavailable.
     state = hass.states.get(ENTITY_ID)
     assert state is not None
     assert state.state == "unavailable"
@@ -91,7 +91,7 @@ async def test_unavailable_when_disconnected(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """State is not reported once the grill is gone, even if data was cached."""
+    """The light is unavailable when the grill is disconnected, even with old data."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"lightState": True})

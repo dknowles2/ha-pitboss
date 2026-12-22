@@ -50,9 +50,8 @@ async def test_is_on_and_availability(
 
     coordinator.async_set_updated_data({"moduleIsOn": False, "primeState": False})
     await hass.async_block_till_done()
-    # Switches stay available and report `off` when the grill is off, so an
-    # automation can trigger on the transition rather than on the entity
-    # disappearing.
+    # A switch stays available and shows `off` when the grill is off. Then an
+    # automation can use the change from on to off.
     power_state = hass.states.get("switch.mygrill_module_power")
     prime_state = hass.states.get("switch.mygrill_prime")
     assert power_state is not None
@@ -95,7 +94,8 @@ async def test_power_switch_turn_off(
         blocking=True,
     )
     mock_pitboss.turn_grill_off.assert_awaited_once()
-    # The setpoint belongs to the user; turning off must not rewrite it.
+    # The setpoint is the user's setting. Do not change it when the grill goes
+    # off.
     mock_pitboss.set_grill_temperature.assert_not_awaited()
 
 
@@ -142,7 +142,7 @@ async def test_the_power_switch_can_report_off(
     hass: HomeAssistant,
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
 ) -> None:
-    """It gates on the key it reports, so the old gate hid it to say `off`."""
+    """The power switch shows `off`, and does not become unavailable."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
 
@@ -165,7 +165,7 @@ async def test_switches_still_go_unavailable_when_disconnected(
     mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
     mock_pitboss: Mock,
 ) -> None:
-    """Dropping the `moduleIsOn` gate must not drop the connection one."""
+    """A switch is unavailable when the grill is disconnected."""
     entry = await mock_add_config_entry()
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     coordinator.async_set_updated_data({"moduleIsOn": True})

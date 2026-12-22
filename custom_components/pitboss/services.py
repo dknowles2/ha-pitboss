@@ -17,8 +17,8 @@ from .coordinator import PitBossDataUpdateCoordinator
 SERVICE_SET_GRILL_PASSWORD = "set_grill_password"
 SERVICE_START_GRILL = "start_grill"
 
-# Conditions that make lighting the grill a bad idea. The board would likely
-# refuse or fail anyway, but failing here says why.
+# Conditions that make it unsafe to light the grill. The board would probably
+# refuse or fail, but an error from here tells the user the reason.
 BLOCKING_ERRORS = {
     "noPellets": "the hopper reports no pellets",
     "highTempErr": "the grill reports a high temperature error",
@@ -33,7 +33,7 @@ START_GRILL_SCHEMA = probatio.Schema({probatio.Required(ATTR_DEVICE_ID): cv.stri
 SET_GRILL_PASSWORD_SCHEMA = probatio.Schema(
     {
         probatio.Required(ATTR_DEVICE_ID): cv.string,
-        # Omit (or pass an empty string) to remove the password.
+        # Omit this field, or use an empty string, to remove the password.
         probatio.Optional(CONF_PASSWORD, default=""): cv.string,
     }
 )
@@ -44,8 +44,8 @@ def _coordinator_for_device(
 ) -> tuple[PitBossDataUpdateCoordinator, ConfigEntry]:
     """Return the coordinator and config entry for a PitBoss device.
 
-    Returns the entry itself rather than its id so the caller cannot end up
-    holding one without the other.
+    This returns the entry and not only its ID, so the caller always has the
+    two together.
     """
     device = dr.async_get(hass).async_get(device_id)
     if device is None:
@@ -60,10 +60,10 @@ def _coordinator_for_device(
         if coordinator is not None:
             return coordinator, entry
     if ours:
-        # The right target in the wrong state, which is not the caller's
-        # fault -- an entry mid-retry because the grill is off, or disabled.
-        # "Not a PitBoss grill" here sent people debugging their automation
-        # instead of their grill.
+        # The device is correct, but its entry is not loaded. For example, the
+        # grill is off and setup will try again, or the entry is disabled. Do
+        # not say "not a PitBoss grill" here. That message made users look for
+        # an error in their automation and not at the grill.
         raise HomeAssistantError(
             "The grill is not loaded yet; it may be off or still connecting."
         )
@@ -83,10 +83,10 @@ async def _async_set_grill_password(hass: HomeAssistant, call: ServiceCall) -> N
     try:
         await coordinator.api.set_grill_password(new_password)
     except Unauthorized as ex:
-        # Changing the password is authenticated with the current one, so
-        # this means the one Home Assistant holds is not the grill's. That is
-        # the same condition the coordinator opens a reauth flow for, and it
-        # is the only thing that lets the user fix it.
+        # The grill needs its current password before it changes the password.
+        # Thus this error means that Home Assistant has the wrong password.
+        # Start the reauth flow, because that is the only way for the user to
+        # correct it.
         entry.async_start_reauth(hass)
         raise HomeAssistantError(
             "The grill rejected the password Home Assistant holds. "
@@ -95,9 +95,9 @@ async def _async_set_grill_password(hass: HomeAssistant, call: ServiceCall) -> N
     except Exception as ex:
         raise HomeAssistantError(f"Could not set the grill password: {ex}") from ex
 
-    # Keep the config entry in sync, otherwise Home Assistant would reconnect
-    # with the old password after a restart and every command would be
-    # rejected by the grill.
+    # Save the new password in the config entry. If we do not, Home Assistant
+    # uses the old password after a restart, and the grill rejects all
+    # commands.
     hass.config_entries.async_update_entry(
         entry, data={**entry.data, CONF_PASSWORD: new_password}
     )
@@ -105,7 +105,7 @@ async def _async_set_grill_password(hass: HomeAssistant, call: ServiceCall) -> N
 
 
 async def _async_start_grill(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Light the grill, if the user has deliberately allowed it."""
+    """Light the grill, if the user enabled remote start."""
     coordinator, entry = _coordinator_for_device(hass, call.data[ATTR_DEVICE_ID])
 
     if not entry.options.get(CONF_ENABLE_REMOTE_START, False):
@@ -132,9 +132,9 @@ async def _async_start_grill(hass: HomeAssistant, call: ServiceCall) -> None:
     try:
         await coordinator.api.turn_grill_on()
     except Unauthorized as ex:
-        # The same condition and the same answer as set_grill_password: the
-        # password Home Assistant holds is not the grill's, retrying cannot
-        # fix it, and the reauth flow is the only thing that can.
+        # Home Assistant has the wrong password, as in set_grill_password. A
+        # retry cannot help. Start the reauth flow so that the user can correct
+        # the password.
         entry.async_start_reauth(hass)
         raise HomeAssistantError(
             "The grill rejected the password Home Assistant holds. "

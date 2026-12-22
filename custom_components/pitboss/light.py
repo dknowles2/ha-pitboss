@@ -18,7 +18,7 @@ from .entity import BaseEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ):
-    """Setup light platform."""
+    """Set up the light platform."""
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     assert entry.unique_id is not None
     if coordinator.api.spec.has_lights:
@@ -26,7 +26,7 @@ async def async_setup_entry(
 
 
 class GrillLight(BaseEntity, LightEntity):
-    """PitBoss light class."""
+    """The light of the grill."""
 
     _attr_supported_color_modes = {ColorMode.ONOFF}  # noqa: RUF012
     _attr_color_mode = ColorMode.ONOFF
@@ -40,14 +40,13 @@ class GrillLight(BaseEntity, LightEntity):
 
     @property
     def available(self) -> bool:
-        # Deferring to BaseEntity also checks the connection. Without that,
-        # the light kept reporting its last known state after the grill went
-        # away, unlike every other platform.
+        # BaseEntity also checks the connection. Without that check, the light
+        # would show its last known state after the grill disconnects.
         return super().available
 
     @property
     def is_on(self) -> bool | None:
-        """Returns True if the light is on."""
+        """Return whether the light is on."""
         if data := self.coordinator.data:
             return data.get("lightState")
         return None

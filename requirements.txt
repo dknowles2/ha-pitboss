@@ -1,12 +1,13 @@
-# `pytest-homeassistant` pins `homeassistant==` exactly and is released in
-# lockstep with it, so the two lines below move together or not at all -- see
+# `pytest-homeassistant` needs one exact version of `homeassistant`, and the
+# two are released together. Always change the two lines below together. See
 # the homeassistant group in .github/dependabot.yml.
 #
-# The `[bluetooth]` extra supplies the libraries HA's bluetooth component
-# needs (habluetooth, bluetooth-adapters, aiousbwatcher, serialx, ...), which
-# this file used to pin by hand because pytest-homeassistant-custom-component
-# did not declare them. Don't re-add those pins: the extra fixes them at the
-# versions this HA release was tested against.
+# The `[bluetooth]` extra installs the libraries that the Home Assistant
+# bluetooth component needs (habluetooth, bluetooth-adapters, aiousbwatcher,
+# serialx, ...). Do not add pins for them here. The extra selects the versions
+# that were tested with this Home Assistant release. An older test package,
+# pytest-homeassistant-custom-component, did not do this, so this file
+# contained the pins before.
 colorlog==6.12.0
 homeassistant==2026.12.2
 mypy==2.5.0

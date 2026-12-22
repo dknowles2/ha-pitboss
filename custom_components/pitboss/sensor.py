@@ -68,15 +68,15 @@ RECIPE_ENTITY_DESCRIPTIONS = (
         icon="mdi:clock-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
-        # A countdown, not a measurement: long-term statistics of "seconds
-        # remaining" mean nothing.
+        # This is a countdown. Long-term statistics of the remaining time have
+        # no use.
         state_class=None,
     ),
     RecipeSensorEntityDescription(
         key="recipeStep",
         name="Recipe Step",
         icon="mdi:format-list-numbered",
-        # A step index, not a measurement, for the same reason as above.
+        # This is a step number. Statistics of it have no use.
         state_class=None,
     ),
 )
@@ -89,7 +89,7 @@ type PBSensorEntityDescription = (
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ):
-    """Setup sensor platform."""
+    """Set up the sensor platform."""
     coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     assert entry.unique_id is not None
     entities: list[SensorEntity] = []
@@ -100,9 +100,9 @@ async def async_setup_entry(
         entities.append(SysInfoSensor(coordinator, entry.unique_id, description))
     entities.append(FirmwareSensor(coordinator, entry.unique_id))
     entities.append(ChamberTemperature(coordinator, entry.unique_id))
-    # Only boards whose routines read it -- 111 of the 137 catalogued
-    # models. Asked of the board rather than gated on a list of names,
-    # so a definitions refresh is followed without a change here.
+    # Only 111 of the 137 models in the catalogue have a board that reports
+    # this field. Ask the board, and do not keep a list of names here. Then a
+    # change to the pytboss definitions needs no change in this repo.
     if coordinator.api.spec.control_board.emits("smokerActTemp"):
         entities.append(SmokerTemperature(coordinator, entry.unique_id))
     if coordinator.api.spec.json.get("has_recipe_functionality", False):
@@ -136,7 +136,7 @@ class BaseSensorEntity(BaseEntity, SensorEntity):
 
 
 class ProbeSensor(BaseSensorEntity):
-    """PitBoss probe Sensor class."""
+    """The temperature of one probe."""
 
     entity_description: ProbeSensorEntityDescription
 
@@ -153,9 +153,10 @@ class ProbeSensor(BaseSensorEntity):
 
     @property
     def entity_registry_enabled_default(self) -> bool:
-        """Return if the entity should be enabled when first added.
+        """Return whether the entity is enabled when it is first added.
 
-        This only applies with first added to the entity registry.
+        This applies only when the entity is first added to the entity
+        registry.
         """
         return (
             self.entity_description.probe_number
@@ -170,21 +171,19 @@ class ProbeSensor(BaseSensorEntity):
 
 
 class ChamberTemperature(BaseEntity, SensorEntity):
-    """The grill's own temperature, alongside the climate entity.
+    """The temperature of the grill, as a sensor entity.
 
-    Disabled by default: it is the same reading the climate entity already
-    publishes, and exists only because `climate` is the one platform whose
-    unit cannot be overridden per entity. `sensor` and `number` resolve a
-    unit from the entity registry -- `climate/__init__.py` has no such
-    lookup at all -- so a grill running in Celsius cannot be shown in
-    Fahrenheit on a metric Home Assistant, which is what
-    https://github.com/dknowles2/ha-pitboss/issues/113 asks for.
+    This entity is disabled by default, because the climate entity shows the
+    same temperature. It exists because Home Assistant lets the user select the
+    unit of a `sensor` or `number` entity, but not the unit of a `climate`
+    entity. Without it, a user cannot see a Celsius grill in Fahrenheit when
+    Home Assistant uses metric units. See
+    https://github.com/dknowles2/ha-pitboss/issues/113.
 
-    Enabling this and the grill setpoint number gives a readout and a
-    control that both take a unit under the entity's own settings. The
-    climate entity is deliberately left in place: it is what voice control
-    reaches (`climate/intent.py` scopes itself to that domain) and what
-    carries `hvac_action`, neither of which a sensor can replace.
+    With this entity and the grill setpoint number, the user can select the
+    unit for the temperature and for the control. The climate entity stays
+    because voice control uses it (`climate/intent.py` works with that domain
+    only). It also has `hvac_action`, which a sensor cannot supply.
     """
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE
@@ -207,9 +206,9 @@ class ChamberTemperature(BaseEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        # Checked for None rather than presence, as the climate entity does:
-        # the boards put null on the wire for the no-reading sentinel, so a
-        # chamber sensor that is out reads as unknown rather than raising.
+        # Check for None, not only for a missing key. The board sends null when
+        # it has no reading. If the chamber sensor is disconnected, the state
+        # is unknown and there is no error.
         if (data := self.coordinator.data) and (
             temp := data.get("grillTemp")
         ) is not None:
@@ -218,19 +217,17 @@ class ChamberTemperature(BaseEntity, SensorEntity):
 
 
 class SmokerTemperature(BaseEntity, SensorEntity):
-    """The smoke box reading, on the boards whose frames carry one.
+    """The temperature of the smoke box, for boards that report it.
 
-    A field of its own on the wire rather than a second name for the
-    chamber: it reads its own bytes, and moving it does not move
-    `grillTemp`. 111 of the 137 catalogued models decode it; the rest never
-    report it and get no entity, which is why this is gated on `emits()`.
+    This is a separate field in the data from the grill. It is not a second
+    name for the chamber temperature, and the two values change independently.
+    111 of the 137 models in the catalogue report it. The other models never
+    report it, so `emits()` prevents an entity for them.
 
-    Disabled by default. The frame carries it and the vendor's own routine
-    names it, but what it reads on a given grill has not been checked
-    against hardware here -- a combo model with a separate smoke box is not
-    the same appliance as a pellet grill that happens to decode the field.
-    Shipping it off means anyone who has the box can turn it on, and nobody
-    else acquires a sensor this repo cannot vouch for.
+    This entity is disabled by default, because we have not compared the value
+    with real hardware. A combo model with a separate smoke box is different
+    from a pellet grill whose board only includes the field. A user who has a
+    smoke box can enable the entity.
     """
 
     _attr_device_class = SensorDeviceClass.TEMPERATURE
@@ -253,8 +250,8 @@ class SmokerTemperature(BaseEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        # Checked for None rather than presence: the boards put null on the
-        # wire for the no-reading sentinel, the same as an unplugged probe.
+        # Check for None, not only for a missing key. The board sends null when
+        # it has no reading, as it does for an unplugged probe.
         if (data := self.coordinator.data) and (
             temp := data.get("smokerActTemp")
         ) is not None:
@@ -263,7 +260,7 @@ class SmokerTemperature(BaseEntity, SensorEntity):
 
 
 class RecipeSensor(BaseSensorEntity):
-    """PitBoss recipe Sensor class."""
+    """The progress of a recipe."""
 
     entity_description: RecipeSensorEntityDescription
 
@@ -278,8 +275,8 @@ class RecipeSensor(BaseSensorEntity):
 
     @property
     def available(self) -> bool:
-        # Missing defaults to off, matching how the power switch reads the
-        # same key; this class alone assumed on.
+        # If the key is absent, use off. The power switch uses the same
+        # default.
         if data := self.coordinator.data:
             return data.get("moduleIsOn", False) and super().available
         return super().available
@@ -302,10 +299,10 @@ class FirmwareSensor(BaseEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        # Unavailable only until the first successful read -- the coordinator
-        # keeps retrying one that failed at setup. Once known the version
-        # cannot change outside a reload, so it stays readable while the
-        # grill is away rather than following the connection.
+        # This is unavailable only until the first successful read. The
+        # coordinator tries again if the read fails during setup. The version
+        # cannot change without a reload, so it stays available when the grill
+        # is disconnected.
         return self.coordinator.firmware_version is not None
 
     @property
@@ -317,7 +314,7 @@ class FirmwareSensor(BaseEntity, SensorEntity):
 class SysInfoSensorEntityDescription(SensorEntityDescription):
     """Describes a sensor backed by the control board's system info."""
 
-    # Key inside the Sys.GetInfo payload.
+    # The key in the response to Sys.GetInfo.
     info_key: str
     entity_category: EntityCategory = EntityCategory.DIAGNOSTIC
 
@@ -363,8 +360,8 @@ class SysInfoSensor(BaseEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        # Without the connection check these would keep reporting whatever
-        # was read before the grill went away.
+        # Also check the connection. Without that check, the sensor would show
+        # old values after the grill disconnects.
         return (
             super().available
             and self.entity_description.info_key in self.coordinator.sys_info

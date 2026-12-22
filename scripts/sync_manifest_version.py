@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Sync the pinned `pytboss` version from requirements.txt into manifest.json.
+"""Copy the `pytboss` version from requirements.txt to manifest.json.
 
-Keeps custom_components/pitboss/manifest.json's "requirements" entry aligned
-with requirements.txt so Dependabot bumps to one don't silently drift from
-the other. Exits nonzero (and leaves files unchanged) if pytboss can't be
-found in requirements.txt.
+Dependabot changes only requirements.txt. This script makes the "requirements"
+entry in custom_components/pitboss/manifest.json the same. If pytboss is not in
+requirements.txt, the script stops with an error and does not change the files.
 """
 
 from __future__ import annotations
