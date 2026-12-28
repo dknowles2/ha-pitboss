@@ -2,18 +2,22 @@ name-template: $RESOLVED_VERSION
 tag-template: $RESOLVED_VERSION
 categories:
   - title: '⚠️ Breaking changes'
-    labels:
-      - breaking
+    when:
+      labels:
+        - breaking
   - title: '🚀 New features'
-    labels:
-      - enhancement
+    when:
+      labels:
+        - enhancement
   - title: '🐞 Bug fixes'
-    labels:
-      - bug
+    when:
+      labels:
+        - bug
   - title: '📋 Other changes'
   - title: '🧩 Dependency updates'
-    labels:
-      - dependencies  
+    when:
+      labels:
+        - dependencies
 template: |
   ## What's Changed
   $CHANGES
