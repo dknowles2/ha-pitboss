@@ -13,6 +13,9 @@ name: Release Drafter
 
 permissions: {}
 
+# The draft is saved only one time in each run, by the last job, when the notes
+# are complete. A person can thus publish it at any time.
+#
 # Each run makes the draft again from the start, so two runs must not overlap.
 # If an older run finished last, it would replace new notes with old ones. A
 # new run replaces a run that is waiting, and includes its changes.
@@ -20,17 +23,20 @@ concurrency:
   group: release-drafter
 
 jobs:
-  update_release_draft:
+  list_changes:
     runs-on: ubuntu-latest
-    # `pull-requests: read` is sufficient because release-drafter.yml has no
-    # autolabeler. If you add one, change this to write.
+    # This job changes nothing, but GitHub shows drafts only to a token that can
+    # write. `pull-requests: read` is sufficient because release-drafter.yml has
+    # no autolabeler. If you add one, change this to write.
     permissions:
       contents: write
       pull-requests: read
     outputs:
-      release_id: ${{ steps.drafter.outputs.id }}
       tag_name: ${{ steps.drafter.outputs.tag_name }}
       notes: ${{ steps.drafter.outputs.body }}
+      release_id: ${{ steps.compare.outputs.release_id }}
+      has_written_notes: ${{ steps.compare.outputs.has_written_notes }}
+      changed: ${{ steps.compare.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -61,17 +67,58 @@ jobs:
         id: drafter
         with:
           version: ${{ steps.calver.outputs.version }}
+          # Only calculate the list. The last job saves the draft.
+          dry-run: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # Rewrites the list of PR titles from Release Drafter for the users. If this
-  # job fails, the draft keeps that list.
+      - name: Compare with the current draft
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ steps.drafter.outputs.tag_name }}
+          NOTES: ${{ steps.drafter.outputs.body }}
+        run: |
+          set -euo pipefail
+          draft="$(gh api "repos/${GH_REPO}/releases?per_page=100" \
+            --jq '[.[] | select(.draft and (.prerelease | not))][0] // {}')"
+          body="$(jq -r '.body // ""' <<<"${draft}" | tr -d '\r')"
+          changelog="$(grep -vxF "## What's Changed" <<<"${NOTES}" || true)"
+
+          has_written_notes=false
+          if [[ "${body}" == *"<summary>Full changelog</summary>"* ]]; then
+            has_written_notes=true
+          fi
+
+          changed=true
+          if ! grep -qE '\(#[0-9]+\)' <<<"${NOTES}"; then
+            echo "::notice::There are no pull requests to release."
+            changed=false
+          elif [[ "${GITHUB_EVENT_NAME}" == "schedule" &&
+            "${has_written_notes}" == "true" &&
+            "$(jq -r .tag_name <<<"${draft}")" == "${TAG_NAME}" &&
+            "${body}" == *"${changelog}"* ]]; then
+            # Keep the draft, with the changes that a person made to it. To
+            # write the notes again, start the workflow by hand.
+            echo "::notice::The draft is up to date."
+            changed=false
+          fi
+
+          {
+            echo "release_id=$(jq -r '.id // ""' <<<"${draft}")"
+            echo "has_written_notes=${has_written_notes}"
+            echo "changed=${changed}"
+          } >>"${GITHUB_OUTPUT}"
+
+  # Rewrites the list of PR titles from Release Drafter for the users.
   #
   # Any person can open a PR and write its description. Thus Claude runs only
   # in this job, where the token is read-only. Only the text that Claude
   # returns goes to the job that can write.
   write_notes:
-    needs: update_release_draft
+    needs: list_changes
+    if: needs.list_changes.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -88,12 +135,12 @@ jobs:
         id: gather
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ needs.update_release_draft.outputs.notes }}
+          NOTES: ${{ needs.list_changes.outputs.notes }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           set -euo pipefail
           if [[ -z "${CLAUDE_CODE_OAUTH_TOKEN}" ]]; then
-            echo "::warning::CLAUDE_CODE_OAUTH_TOKEN is not set; leaving the generated notes as they are."
+            echo "::warning::CLAUDE_CODE_OAUTH_TOKEN is not set; not writing notes."
             exit 0
           fi
 
@@ -172,39 +219,57 @@ jobs:
             --tools "Read,Grep,Glob"
             --json-schema '{"type":"object","properties":{"markdown":{"type":"string","minLength":1}},"required":["markdown"],"additionalProperties":false}'
 
-  update_release_notes:
-    needs: [update_release_draft, write_notes]
-    if: needs.write_notes.outputs.result != ''
+  save_draft:
+    needs: [list_changes, write_notes]
+    # Run also when Claude failed, because a new draft then gets the plain list.
+    if: ${{ !cancelled() && needs.list_changes.outputs.changed == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Replace the draft's description
+      - name: Save the draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_ID: ${{ needs.update_release_draft.outputs.release_id }}
-          TAG_NAME: ${{ needs.update_release_draft.outputs.tag_name }}
-          NOTES: ${{ needs.update_release_draft.outputs.notes }}
+          RELEASE_ID: ${{ needs.list_changes.outputs.release_id }}
+          HAS_WRITTEN_NOTES: ${{ needs.list_changes.outputs.has_written_notes }}
+          TAG_NAME: ${{ needs.list_changes.outputs.tag_name }}
+          NOTES: ${{ needs.list_changes.outputs.notes }}
           RESULT: ${{ needs.write_notes.outputs.result }}
         run: |
           set -euo pipefail
           # A person can publish the release while Claude writes. In that case,
           # do not change it.
-          if [[ "$(gh api "repos/${GH_REPO}/releases/${RELEASE_ID}" --jq .draft)" != "true" ]]; then
+          if [[ -n "${RELEASE_ID}" ]] &&
+            [[ "$(gh api "repos/${GH_REPO}/releases/${RELEASE_ID}" --jq .draft)" != "true" ]]; then
             echo "::notice::The release is no longer a draft; leaving it alone."
             exit 0
           fi
 
-          {
-            jq -r .markdown <<<"${RESULT}"
-            printf '\n<details>\n<summary>Full changelog</summary>\n\n'
-            grep -vxF "## What's Changed" <<<"${NOTES}"
-            printf '\n</details>\n'
-          } >notes.md
+          if [[ -n "${RESULT}" ]]; then
+            {
+              jq -r .markdown <<<"${RESULT}"
+              printf '\n<details>\n<summary>Full changelog</summary>\n\n'
+              grep -vxF "## What's Changed" <<<"${NOTES}"
+              printf '\n</details>\n'
+            } >notes.md
+          elif [[ "${HAS_WRITTEN_NOTES}" == "true" ]]; then
+            # The next daily run tries again, because the list is different.
+            echo "::error::Claude wrote no notes. The draft keeps its old notes, which do not include the newest changes."
+            exit 1
+          else
+            echo "::warning::Claude wrote no notes; saving the plain list."
+            printf '%s\n' "${NOTES}" >notes.md
+          fi
+
           # GitHub resets a draft's tag to `untagged-...` when an update leaves
-          # it out, so send it back along with the description.
+          # it out, so always send it.
           jq -n --arg tag "${TAG_NAME:?}" --rawfile body notes.md \
-            '{tag_name: $tag, body: $body}' |
+            '{tag_name: $tag, name: $tag, body: $body, draft: true}' >release.json
+          if [[ -n "${RELEASE_ID}" ]]; then
             gh api --method PATCH "repos/${GH_REPO}/releases/${RELEASE_ID}" \
-              --input - --silent
+              --input release.json --silent
+          else
+            gh api --method POST "repos/${GH_REPO}/releases" \
+              --input release.json --silent
+          fi
