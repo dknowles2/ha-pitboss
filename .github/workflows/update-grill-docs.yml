@@ -16,6 +16,10 @@ on:
     branches: [main]
     paths:
       - requirements.txt
+  # auto-merge.yml merges Dependabot PRs with GITHUB_TOKEN, and GitHub starts no
+  # push run for those merges. Run each day to include them.
+  schedule:
+    - cron: "35 6 * * *"
   # Lets a person update the docs without a new pytboss version. It also lets
   # us test the push. Before we added this, the workflow had run only once and
   # had nothing to commit. Thus we did not see that the Main ruleset rejects
@@ -50,9 +54,9 @@ jobs:
       - name: 🔍 Check whether pytboss version changed
         id: check
         run: |
-          # A person started this run to update the docs, and there is no
-          # version change to find. Always continue.
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          # Only a push has a version change to find. A daily run, or a run
+          # that a person started, always continues.
+          if [ "${{ github.event_name }}" != "push" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           elif git diff HEAD^ HEAD -- requirements.txt | grep -q '^[+-]pytboss=='; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
