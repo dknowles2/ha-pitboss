@@ -111,14 +111,17 @@ does not increase on each push to `main`.
 No check fails when the version is wrong. The draft is created and CI passes.
 The wrong month is visible only when the release is published. For example, a
 draft from August 2026 still had the version `2026.8.2` in late November. If an
-open draft shows an old month, the next push to `main` corrects it. You do not
-have to change it by hand.
+open draft shows an old month, the next push to `main` or the next daily run
+corrects it. You do not have to change it by hand.
+
+The daily run also adds merges that started no push run. This happens when
+`auto-merge.yml` merges a Dependabot PR with `GITHUB_TOKEN`.
 
 In the same workflow, Claude then writes a new description of the draft for
 grill owners. It uses the descriptions of the PRs in the release. The list from
 Release Drafter stays below it, in a collapsed changelog. Each run starts again
-from the beginning and removes changes that you made to the draft by hand. Make
-such changes immediately before you publish. This step needs the Actions secret
+from the beginning and removes changes that you made to the draft by hand. The
+workflow runs each day, so make such changes immediately before you publish. This step needs the Actions secret
 `CLAUDE_CODE_OAUTH_TOKEN`. If the secret is missing, or if Claude fails, the
 draft keeps the simple list.
 

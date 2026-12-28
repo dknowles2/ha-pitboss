@@ -4,9 +4,11 @@ name: Release Drafter
   push:
     branches:
       - main
-  # Change the draft to the new month on the 1st, even if nothing was merged.
+  # Run each day to include merges that started no push run. This happens when
+  # auto-merge.yml merges a Dependabot PR with GITHUB_TOKEN. On the 1st, this
+  # also changes the draft to the new month, even if nothing was merged.
   schedule:
-    - cron: "5 6 1 * *"
+    - cron: "5 6 * * *"
   workflow_dispatch:
 
 permissions: {}
