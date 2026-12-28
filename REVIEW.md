@@ -117,13 +117,19 @@ corrects it. You do not have to change it by hand.
 The daily run also adds merges that started no push run. This happens when
 `auto-merge.yml` merges a Dependabot PR with `GITHUB_TOKEN`.
 
-In the same workflow, Claude then writes a new description of the draft for
-grill owners. It uses the descriptions of the PRs in the release. The list from
-Release Drafter stays below it, in a collapsed changelog. Each run starts again
-from the beginning and removes changes that you made to the draft by hand. The
-workflow runs each day, so make such changes immediately before you publish. This step needs the Actions secret
-`CLAUDE_CODE_OAUTH_TOKEN`. If the secret is missing, or if Claude fails, the
-draft keeps the simple list.
+In the same workflow, Claude writes the description of the draft for grill
+owners. It uses the descriptions of the PRs in the release. The list from
+Release Drafter is below it, in a collapsed changelog. The workflow saves the
+draft one time, when the notes are complete, so you can publish it at any time.
+
+A daily run does nothing if the version and the list of PRs are the same. Other
+runs write the notes again from the beginning, and remove changes that you made
+to the draft by hand. Thus make such changes after the last merge, immediately
+before you publish. To write the notes again, start the workflow by hand.
+
+This step needs the Actions secret `CLAUDE_CODE_OAUTH_TOKEN`. If Claude writes
+no notes, the draft keeps its old notes, the run fails, and the next daily run
+tries again. A new draft gets the simple list instead.
 
 ## Testing
 
