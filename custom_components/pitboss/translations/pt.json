@@ -1,15 +1,115 @@
 {
+  "title": "PitBoss",
   "config": {
+    "flow_title": "{name}",
     "abort": {
-      "already_configured": "O grelhador já está configurado"
+      "already_configured": "O grelhador já está configurado",
+      "reconfigure_successful": "A reconfiguração foi bem-sucedida",
+      "unknown_grill": "Tipo de grelhador desconhecido: {control_board}",
+      "reauth_successful": "A nova autenticação foi bem-sucedida"
     },
     "step": {
+      "bluetooth_confirm": {
+        "description": "Pretende configurar {name}?"
+      },
       "user": {
         "data": {
+          "device_id": "ID do grelhador",
           "model": "Modelo"
         },
         "description": "Por favor, selecione o modelo do seu grelhador"
+      },
+      "more_info": {
+        "description": "Selecione o modelo do grelhador e introduza a palavra-passe do grelhador, se tiver uma definida",
+        "data": {
+          "model": "Modelo",
+          "password": "Palavra-passe do grelhador",
+          "protocol": "Protocolo de ligação",
+          "host": "Anfitrião"
+        },
+        "data_description": {
+          "model": "O modelo é necessário para comunicar corretamente com o grelhador",
+          "password": "A palavra-passe do grelhador, NÃO a da conta PitBoss",
+          "protocol": "O protocolo a usar para ligar ao grelhador.",
+          "host": "O endereço do grelhador na rede. Só é usado pela ligação local."
+        }
+      },
+      "reconfigure": {
+        "description": "Selecione o modelo do grelhador e introduza a palavra-passe do grelhador, se tiver uma definida",
+        "data": {
+          "model": "Modelo",
+          "password": "Palavra-passe do grelhador",
+          "protocol": "Protocolo de ligação",
+          "host": "Anfitrião"
+        },
+        "data_description": {
+          "model": "O modelo é necessário para comunicar corretamente com o grelhador",
+          "password": "A palavra-passe do grelhador, NÃO a da conta PitBoss",
+          "protocol": "O protocolo a usar para ligar ao grelhador.",
+          "host": "O endereço do grelhador na rede. Só é usado pela ligação local."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Introduza novamente a palavra-passe do grelhador",
+        "description": "{name} rejeitou a palavra-passe guardada. Introduza a palavra-passe definida no grelhador ou deixe vazio se o grelhador não tiver nenhuma. A palavra-passe é verificada no grelhador quando for possível contactá-lo; se o grelhador estiver desligado, é guardada e verificada na próxima vez que o grelhador se ligar.",
+        "data": {
+          "password": "Palavra-passe"
+        }
+      }
+    },
+    "error": {
+      "host_required": "É necessário um anfitrião para uma ligação local.",
+      "cannot_connect": "Nenhum grelhador respondeu nesse endereço. Nem todos os grelhadores têm a interface local ativada, e não é possível ativá-la a partir daqui.",
+      "invalid_auth": "Um grelhador respondeu nesse endereço, mas recusou a ligação.",
+      "not_a_grill": "Algo respondeu nesse endereço, mas não é um grelhador.",
+      "wrong_password": "O grelhador rejeitou essa palavra-passe."
+    }
+  },
+  "selector": {
+    "protocol": {
+      "options": {
+        "ble": "Bluetooth",
+        "wss": "Nuvem",
+        "local": "Local"
+      }
+    }
+  },
+  "services": {
+    "set_grill_password": {
+      "name": "Definir palavra-passe do grelhador",
+      "description": "Define ou remove a palavra-passe do grelhador. O grelhador usa a mesma palavra-passe para as ligações Bluetooth e de rede. O Home Assistant guarda a nova palavra-passe ao mesmo tempo.",
+      "fields": {
+        "device_id": {
+          "name": "Grelhador",
+          "description": "O grelhador PitBoss a alterar."
+        },
+        "password": {
+          "name": "Palavra-passe",
+          "description": "A nova palavra-passe. Deixe vazio para remover a palavra-passe. Nesse caso, qualquer pessoa que consiga contactar o grelhador pode controlá-lo. Se se esqueceu da palavra-passe atual, use o procedimento de reposição na aplicação PitBoss."
+        }
+      }
+    },
+    "start_grill": {
+      "name": "Acender o grelhador",
+      "description": "Acende o grelhador à distância. Fica desativado a menos que \"Permitir acender o grelhador à distância\" esteja ativado nas opções da integração. Prepare primeiro o grelhador: abra a tampa e confirme que não há pellets por queimar no queimador.",
+      "fields": {
+        "device_id": {
+          "name": "Grelhador",
+          "description": "O grelhador a acender."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "enable_remote_start": "Permitir acender o grelhador à distância"
+        },
+        "data_description": {
+          "enable_remote_start": "Permite que a ação pitboss.start_grill acenda o grelhador. Ative isto apenas se aceitar que o grelhador possa acender sem ninguém por perto."
       }
     }
   }
+}
 }
