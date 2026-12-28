@@ -14,18 +14,12 @@ jobs:
     if: github.actor == 'dependabot[bot]' # Only run for Dependabot PRs
 
     steps:
-      # GitHub starts no workflows for a merge made with GITHUB_TOKEN, so the
-      # release notes, CI on main and the grill docs would all miss it. A merge
-      # made with a personal access token does start them. Merging matters more
-      # than that, though, so an expired token only costs the follow-up runs.
+      # GitHub starts no workflows for a merge made with GITHUB_TOKEN. The
+      # release notes and the grill docs thus have daily runs, which include
+      # these merges. CI on main is not necessary, because the Main ruleset
+      # tests each PR on the newest main before the merge.
       - name: Enable auto-merge for PR
-        run: |
-          if [[ -n "${PAT}" ]] && GH_TOKEN="${PAT}" gh pr merge --auto --squash "${PR_URL}"; then
-            exit 0
-          fi
-          echo "::warning::The PAT secret is missing or was rejected; merging with GITHUB_TOKEN, so no workflows will run on main for this merge."
-          GH_TOKEN="${FALLBACK_TOKEN}" gh pr merge --auto --squash "${PR_URL}"
+        run: gh pr merge --auto --squash "${PR_URL}"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          PAT: ${{ secrets.PAT }}
-          FALLBACK_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
