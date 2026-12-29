@@ -14,10 +14,9 @@
       },
       "user": {
         "data": {
-          "device_id": "ID do grelhador",
-          "model": "Modelo"
+          "device_id": "ID do grelhador"
         },
-        "description": "Por favor, selecione o modelo do seu grelhador"
+        "description": "O ID do grelhador encontra-se na aplicação PitBoss, na secção 'Editar grelhador'"
       },
       "more_info": {
         "description": "Selecione o modelo do grelhador e introduza a palavra-passe do grelhador, se tiver uma definida",
@@ -108,8 +107,8 @@
         },
         "data_description": {
           "enable_remote_start": "Permite que a ação pitboss.start_grill acenda o grelhador. Ative isto apenas se aceitar que o grelhador possa acender sem ninguém por perto."
+        }
       }
     }
   }
-}
 }
