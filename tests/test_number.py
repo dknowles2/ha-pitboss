@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import Mock
 
@@ -7,10 +8,17 @@ from conftest import enable_entity, get_entity
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, State
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_system import METRIC_SYSTEM, US_CUSTOMARY_SYSTEM
-from pytboss.exceptions import UnsupportedOperation
+from pytboss.exceptions import (
+    NotConnectedError,
+    RPCError,
+    Unauthorized,
+    UnsupportedOperation,
+)
+from pytboss.grills import Command
 from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -818,3 +826,217 @@ async def test_the_dial_does_not_offer_the_no_target_placeholder(
     # The minimum that the entity offers stays set.
     coordinator.probe_targets[1] = int(minimum)
     assert coordinator.probe_target(1) == int(minimum)
+
+
+def _enable_fan_speed(
+    mock_pitboss: Mock,
+    *,
+    min_speed: int | None = 20,
+    max_speed: int | None = 100,
+    step: int | None = 1,
+) -> None:
+    orig_spec = mock_pitboss.spec
+    commands = {
+        **orig_spec.control_board.commands,
+        "set-fan-speed": Command(slug="set-fan-speed", _hex="FE00", _js_func=None),
+    }
+    mock_pitboss.spec = replace(
+        orig_spec,
+        control_board=replace(orig_spec.control_board, commands=commands),
+        fan_mode_min_speed=min_speed,
+        fan_mode_max_speed=max_speed,
+        fan_mode_speed_step=step,
+    )
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+async def test_fan_speed_not_created_without_command(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+) -> None:
+    """Grills without `set-fan-speed` do not get a fan speed entity."""
+    await mock_add_config_entry()
+    assert hass.states.get("number.mygrill_fan_speed") is None
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+async def test_fan_speed_set_update_and_rounding(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    """Fan speed uses spec bounds, rounds floats, updates consecutively, and survives coordinator updates."""
+    _enable_fan_speed(mock_pitboss, min_speed=20, max_speed=100, step=5)
+
+    entry = await mock_add_config_entry()
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data({"isFahrenheit": True, "moduleIsOn": True})
+    await hass.async_block_till_done()
+
+    state = hass.states.get("number.mygrill_fan_speed")
+    assert state is not None
+    assert state.attributes["unit_of_measurement"] == "%"
+    assert state.attributes["min"] == 20
+    assert state.attributes["max"] == 100
+    assert state.attributes["step"] == 5
+
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": "number.mygrill_fan_speed", "value": 65.6},
+        blocking=True,
+    )
+    mock_pitboss.set_fan_speed.assert_awaited_once_with(66)
+    state = hass.states.get("number.mygrill_fan_speed")
+    assert state is not None
+    assert state.state == "66"
+
+    # Coordinator updates preserve the remembered speed.
+    coordinator.async_set_updated_data(
+        {"isFahrenheit": True, "moduleIsOn": True, "grillTemp": 250}
+    )
+    await hass.async_block_till_done()
+    state = hass.states.get("number.mygrill_fan_speed")
+    assert state is not None
+    assert state.state == "66"
+
+    # Setting a second speed updates cached native_value.
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": "number.mygrill_fan_speed", "value": 80},
+        blocking=True,
+    )
+    assert mock_pitboss.set_fan_speed.await_args_list[-1].args == (80,)
+    state = hass.states.get("number.mygrill_fan_speed")
+    assert state is not None
+    assert state.state == "80"
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+@pytest.mark.parametrize(
+    ("min_speed", "max_speed", "step", "expected"),
+    [
+        (80, 20, 1, (0, 100, 1)),
+        (120, 150, 1, (0, 100, 1)),
+        (-20, -5, 1, (0, 100, 1)),
+        (105, None, -3, (0, 100, 1)),
+        (None, -5, None, (0, 100, 1)),
+        (20, 100, 500, (20, 100, 1)),
+        (None, None, 0, (0, 100, 1)),
+    ],
+)
+async def test_fan_speed_handles_invalid_bounds(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+    min_speed: int | None,
+    max_speed: int | None,
+    step: int | None,
+    expected: tuple[int, int, int],
+) -> None:
+    """Out-of-range, inverted, or oversized fan_mode_* metadata falls back safely."""
+    _enable_fan_speed(mock_pitboss, min_speed=min_speed, max_speed=max_speed, step=step)
+
+    entry = await mock_add_config_entry()
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data({"isFahrenheit": True, "moduleIsOn": True})
+    await hass.async_block_till_done()
+
+    state = hass.states.get("number.mygrill_fan_speed")
+    assert state is not None
+    assert (
+        state.attributes["min"],
+        state.attributes["max"],
+        state.attributes["step"],
+    ) == expected
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+@pytest.mark.parametrize(
+    "raised",
+    [
+        UnsupportedOperation(),
+        RPCError("failed", 500),
+        Unauthorized("nope", 401),
+        NotConnectedError("offline"),
+        TimeoutError(),
+    ],
+)
+async def test_fan_speed_wraps_errors_and_preserves_prior_state(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+    raised: Exception,
+) -> None:
+    """Failed commands raise HomeAssistantError and keep the prior value intact."""
+    _enable_fan_speed(mock_pitboss)
+
+    entry = await mock_add_config_entry()
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data({"isFahrenheit": True, "moduleIsOn": True})
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": "number.mygrill_fan_speed", "value": 50},
+        blocking=True,
+    )
+    mock_pitboss.set_fan_speed.side_effect = raised
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": "number.mygrill_fan_speed", "value": 75},
+            blocking=True,
+        )
+    state = hass.states.get("number.mygrill_fan_speed")
+    assert state is not None
+    assert state.state == "50"
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+@pytest.mark.parametrize(
+    ("cached_value", "expected_state"),
+    [
+        (45, "45"),
+        (15, "unknown"),
+        (120, "unknown"),
+        (None, "unknown"),
+    ],
+)
+async def test_fan_speed_restore_validation(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+    cached_value: float | None,
+    expected_state: str,
+) -> None:
+    """Restore accepts in-range values and ignores out-of-range or None values."""
+    _enable_fan_speed(mock_pitboss, min_speed=20, max_speed=100, step=1)
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State("number.mygrill_fan_speed", str(cached_value)),
+                {
+                    "native_min_value": 20.0,
+                    "native_max_value": 100.0,
+                    "native_step": 1.0,
+                    "native_unit_of_measurement": "%",
+                    "native_value": cached_value,
+                },
+            )
+        ],
+    )
+
+    entry = await mock_add_config_entry()
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data({"isFahrenheit": True, "moduleIsOn": True})
+    await hass.async_block_till_done()
+
+    state = hass.states.get("number.mygrill_fan_speed")
+    assert state is not None
+    assert state.state == expected_state
