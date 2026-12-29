@@ -77,6 +77,18 @@
     }
   },
   "selector": {
+    "notification": {
+      "options": {
+        "grill_temperature_reached": "Grill temperature reached",
+        "probe_1_temperature_reached": "Probe 1 temperature reached",
+        "probe_2_temperature_reached": "Probe 2 temperature reached",
+        "probe_3_temperature_reached": "Probe 3 temperature reached",
+        "probe_4_temperature_reached": "Probe 4 temperature reached",
+        "high_temperature_alert": "High temperature alert",
+        "low_temperature_alert": "Low temperature alert",
+        "ready_alert": "Ready alert"
+      }
+    },
     "protocol": {
       "options": {
         "ble": "Bluetooth",
@@ -87,6 +99,24 @@
     }
   },
   "services": {
+    "clear_notification": {
+      "name": "Clear notification",
+      "description": "Dismisses or resets one or more active notifications on grills that support it.",
+      "fields": {
+        "device_id": {
+          "name": "Grill",
+          "description": "The PitBoss grill to clear notifications on."
+        },
+        "notification": {
+          "name": "Notification",
+          "description": "One or more notifications to clear."
+        },
+        "reset": {
+          "name": "Reset",
+          "description": "If enabled, resets the notification instead of only dismissing it."
+        }
+      }
+    },
     "set_grill_password": {
       "name": "Set grill password",
       "description": "Sets or removes the grill's password. The grill uses the same password for Bluetooth and network connections. Home Assistant saves the new password at the same time.",

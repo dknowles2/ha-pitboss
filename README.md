@@ -73,6 +73,7 @@ this integration.
 
 ### Actions
 
+- **`pitboss.clear_notification`:** Dismisses or resets (with `reset: true`) one or more active notifications while the grill is connected, on grills whose control board supports `clear-notification` (no currently catalogued models expose this command yet).
 - **`pitboss.set_grill_password`:** Sets the grill's connection password. It also saves the password in Home Assistant, so that the two are always the same.
 - **`pitboss.start_grill`:** Lights the grill remotely. It works only if you enable "Allow starting the grill remotely" in the integration options. It does not work if the grill is already on, is disconnected, or reports an error such as an empty hopper. Prepare the grill before you light it: open the lid, and make sure that there are no unburned pellets in the burn pot.
 

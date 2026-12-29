@@ -1,3 +1,30 @@
+clear_notification:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: pitboss
+    notification:
+      required: true
+      selector:
+        select:
+          multiple: true
+          translation_key: notification
+          options:
+            - grill_temperature_reached
+            - probe_1_temperature_reached
+            - probe_2_temperature_reached
+            - probe_3_temperature_reached
+            - probe_4_temperature_reached
+            - high_temperature_alert
+            - low_temperature_alert
+            - ready_alert
+    reset:
+      required: false
+      default: false
+      selector:
+        boolean: {}
 set_grill_password:
   fields:
     device_id:

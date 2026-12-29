@@ -9,13 +9,41 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from pytboss.exceptions import Unauthorized
+from pytboss.api import NotificationFlag
+from pytboss.exceptions import Unauthorized, UnsupportedOperation
 
 from .const import CONF_ENABLE_REMOTE_START, DOMAIN, LOGGER
 from .coordinator import PitBossDataUpdateCoordinator
 
+SERVICE_CLEAR_NOTIFICATION = "clear_notification"
 SERVICE_SET_GRILL_PASSWORD = "set_grill_password"
 SERVICE_START_GRILL = "start_grill"
+
+ATTR_NOTIFICATION = "notification"
+ATTR_RESET = "reset"
+
+NOTIFICATION_FLAGS: dict[str, NotificationFlag] = {
+    "grill_temperature_reached": NotificationFlag.GRILL_TEMPERATURE_REACHED,
+    "probe_1_temperature_reached": NotificationFlag.PROBE_1_TEMPERATURE_REACHED,
+    "probe_2_temperature_reached": NotificationFlag.PROBE_2_TEMPERATURE_REACHED,
+    "probe_3_temperature_reached": NotificationFlag.PROBE_3_TEMPERATURE_REACHED,
+    "probe_4_temperature_reached": NotificationFlag.PROBE_4_TEMPERATURE_REACHED,
+    "high_temperature_alert": NotificationFlag.HIGH_TEMPERATURE_ALERT,
+    "low_temperature_alert": NotificationFlag.LOW_TEMPERATURE_ALERT,
+    "ready_alert": NotificationFlag.READY_ALERT,
+}
+
+CLEAR_NOTIFICATION_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(ATTR_DEVICE_ID): cv.string,
+        probatio.Required(ATTR_NOTIFICATION): probatio.All(
+            cv.ensure_list,
+            probatio.Length(min=1),
+            [probatio.In(NOTIFICATION_FLAGS)],
+        ),
+        probatio.Optional(ATTR_RESET, default=False): cv.boolean,
+    }
+)
 
 # Conditions that make it unsafe to light the grill. The board would probably
 # refuse or fail, but an error from here tells the user the reason.
@@ -145,9 +173,54 @@ async def _async_start_grill(hass: HomeAssistant, call: ServiceCall) -> None:
     await coordinator.async_request_refresh()
 
 
+async def _async_clear_notification(hass: HomeAssistant, call: ServiceCall) -> None:
+    """Dismiss or reset one or more active notifications on the grill."""
+    coordinator, entry = _coordinator_for_device(hass, call.data[ATTR_DEVICE_ID])
+
+    if "clear-notification" not in coordinator.api.spec.control_board.commands:
+        raise ServiceValidationError(
+            "This grill does not support clearing notifications."
+        )
+
+    if not coordinator.api.is_connected():
+        raise HomeAssistantError(
+            "The grill is not connected; turn it on and try again."
+        )
+
+    mask = NotificationFlag(0)
+    for name in call.data[ATTR_NOTIFICATION]:
+        mask |= NOTIFICATION_FLAGS[name]
+    reset: bool = call.data[ATTR_RESET]
+
+    try:
+        await coordinator.api.clear_notification(mask, reset=reset)
+    except UnsupportedOperation as ex:
+        raise HomeAssistantError(
+            "This grill does not support clearing notifications."
+        ) from ex
+    except Unauthorized as ex:
+        entry.async_start_reauth(hass)
+        raise HomeAssistantError(
+            "The grill rejected the password Home Assistant holds. "
+            "Enter the current one and try again."
+        ) from ex
+    except Exception as ex:
+        raise HomeAssistantError(f"Could not clear notification: {ex}") from ex
+
+
 @callback
 def async_register_services(hass: HomeAssistant) -> None:
     """Register PitBoss services."""
+
+    async def handle_clear_notification(call: ServiceCall) -> None:
+        await _async_clear_notification(hass, call)
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CLEAR_NOTIFICATION,
+        handle_clear_notification,
+        schema=CLEAR_NOTIFICATION_SCHEMA,
+    )
 
     async def handle_start_grill(call: ServiceCall) -> None:
         await _async_start_grill(hass, call)
