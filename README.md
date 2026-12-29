@@ -9,15 +9,9 @@
 
 A Home Assistant custom integration to interact with [PitBoss grills and smokers][pitboss].
 
-> **WARNING: THIS INTEGRATION IS STILL UNDER ACTIVE DEVELOPMENT AND MAY NOT YET WORK PROPERLY.**
->
-> **USE AT YOUR OWN RISK**
-
-Supported models can be found at https://github.com/dknowles2/pytboss#supported-models.
-See [`docs/SUPPORTED_GRILLS.md`](docs/SUPPORTED_GRILLS.md) for a per-model breakdown of
-which features (lights, meat probes, primer motor, recipe mode) each grill supports in
-this integration. That file is updated automatically when the `pytboss` dependency
-is updated.
+See [Supported Grills](docs/SUPPORTED_GRILLS.md) for the full list of supported models
+and the features (lights, meat probes, primer motor, recipe mode) each one supports in
+this integration.
 
 ## Features
 
