@@ -10,6 +10,9 @@ name: Release Drafter
   schedule:
     - cron: "5 6 * * *"
   workflow_dispatch:
+  # Use pull_request_target so autolabel can also label PRs from forks.
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
 
 permissions: {}
 
@@ -20,14 +23,25 @@ permissions: {}
 # If an older run finished last, it would replace new notes with old ones. A
 # new run replaces a run that is waiting, and includes its changes.
 concurrency:
-  group: release-drafter
+  group: ${{ github.event_name == 'pull_request_target' && format('release-drafter-autolabel-{0}', github.event.pull_request.number) || 'release-drafter' }}
 
 jobs:
+  autolabel:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # Runs from the default branch without checking out PR code, so
+      # pull_request_target can safely label PRs from forks.
+      - uses: release-drafter/release-drafter/autolabeler@v8.0.0
+
   list_changes:
+    if: github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
     # This job changes nothing, but GitHub shows drafts only to a token that can
-    # write. `pull-requests: read` is sufficient because release-drafter.yml has
-    # no autolabeler. If you add one, change this to write.
+    # write.
     permissions:
       contents: write
       pull-requests: read
