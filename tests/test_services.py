@@ -1,12 +1,19 @@
+import json
+import pathlib
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from unittest.mock import Mock
 
+import probatio
 import pytest
 from homeassistant.const import CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
-from pytboss.exceptions import Unauthorized
+from homeassistant.util.yaml import load_yaml
+from pytboss.api import NotificationFlag
+from pytboss.exceptions import RPCError, Unauthorized, UnsupportedOperation
+from pytboss.grills import Command
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.pitboss.const import CONF_ENABLE_REMOTE_START, DOMAIN
@@ -305,3 +312,234 @@ async def test_start_grill_refuses_when_already_on(
         )
 
     mock_pitboss.turn_grill_on.assert_not_awaited()
+
+
+def _enable_clear_notification(mock_pitboss: Mock) -> None:
+    orig_spec = mock_pitboss.spec
+    commands = {
+        **orig_spec.control_board.commands,
+        "clear-notification": Command(
+            slug="clear-notification", _hex="FE00", _js_func=None
+        ),
+    }
+    mock_pitboss.spec = replace(
+        orig_spec,
+        control_board=replace(orig_spec.control_board, commands=commands),
+    )
+
+
+async def test_clear_notification_single_combined_and_duplicate_bitmask(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    _enable_clear_notification(mock_pitboss)
+    await mock_add_config_entry()
+    mock_pitboss.is_connected.return_value = True
+
+    await hass.services.async_call(
+        DOMAIN,
+        "clear_notification",
+        {
+            "device_id": _device_id(hass),
+            "notification": "high_temperature_alert",
+        },
+        blocking=True,
+    )
+    mock_pitboss.clear_notification.assert_awaited_once_with(
+        NotificationFlag.HIGH_TEMPERATURE_ALERT, reset=False
+    )
+
+    mock_pitboss.clear_notification.reset_mock()
+    await hass.services.async_call(
+        DOMAIN,
+        "clear_notification",
+        {
+            "device_id": _device_id(hass),
+            "notification": [
+                "probe_1_temperature_reached",
+                "ready_alert",
+                "ready_alert",
+            ],
+            "reset": True,
+        },
+        blocking=True,
+    )
+    mock_pitboss.clear_notification.assert_awaited_once_with(
+        NotificationFlag.PROBE_1_TEMPERATURE_REACHED | NotificationFlag.READY_ALERT,
+        reset=True,
+    )
+
+
+async def test_clear_notification_rejects_unsupported_board_even_when_offline(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    await mock_add_config_entry()
+    mock_pitboss.is_connected.return_value = False
+
+    with pytest.raises(ServiceValidationError, match="does not support"):
+        await hass.services.async_call(
+            DOMAIN,
+            "clear_notification",
+            {
+                "device_id": _device_id(hass),
+                "notification": ["ready_alert"],
+            },
+            blocking=True,
+        )
+    mock_pitboss.clear_notification.assert_not_awaited()
+
+
+async def test_clear_notification_refuses_while_disconnected(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    _enable_clear_notification(mock_pitboss)
+    await mock_add_config_entry()
+    mock_pitboss.is_connected.return_value = False
+
+    with pytest.raises(HomeAssistantError, match="not connected"):
+        await hass.services.async_call(
+            DOMAIN,
+            "clear_notification",
+            {
+                "device_id": _device_id(hass),
+                "notification": ["ready_alert"],
+            },
+            blocking=True,
+        )
+    mock_pitboss.clear_notification.assert_not_awaited()
+
+
+async def test_clear_notification_unsupported_operation_fallback(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    _enable_clear_notification(mock_pitboss)
+    await mock_add_config_entry()
+    mock_pitboss.is_connected.return_value = True
+    mock_pitboss.clear_notification.side_effect = UnsupportedOperation
+
+    with pytest.raises(HomeAssistantError, match="does not support"):
+        await hass.services.async_call(
+            DOMAIN,
+            "clear_notification",
+            {
+                "device_id": _device_id(hass),
+                "notification": ["ready_alert"],
+            },
+            blocking=True,
+        )
+
+
+@pytest.mark.parametrize(
+    "raised",
+    [RPCError("boom", 500), TimeoutError(), RuntimeError("unexpected")],
+)
+async def test_clear_notification_wraps_other_failures(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+    raised: Exception,
+) -> None:
+    _enable_clear_notification(mock_pitboss)
+    await mock_add_config_entry()
+    mock_pitboss.is_connected.return_value = True
+    mock_pitboss.clear_notification.side_effect = raised
+
+    with pytest.raises(
+        HomeAssistantError, match="Could not clear notification"
+    ) as exc_info:
+        await hass.services.async_call(
+            DOMAIN,
+            "clear_notification",
+            {
+                "device_id": _device_id(hass),
+                "notification": ["ready_alert"],
+            },
+            blocking=True,
+        )
+    assert exc_info.value.__cause__ is raised
+
+
+async def test_clear_notification_unauthorized_starts_reauth(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    _enable_clear_notification(mock_pitboss)
+    await mock_add_config_entry()
+    mock_pitboss.is_connected.return_value = True
+    mock_pitboss.clear_notification.side_effect = Unauthorized("nope", 401)
+
+    with pytest.raises(HomeAssistantError, match="rejected the password"):
+        await hass.services.async_call(
+            DOMAIN,
+            "clear_notification",
+            {
+                "device_id": _device_id(hass),
+                "notification": ["ready_alert"],
+            },
+            blocking=True,
+        )
+    await hass.async_block_till_done()
+    flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert any(flow["context"].get("source") == "reauth" for flow in flows)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"notification": []},
+        {"notification": ["not_a_real_flag"]},
+        {"notification": 1},
+        {"notification": [1]},
+        {"notification": [None]},
+        {"notification": None},
+        {"notification": True},
+        {"notification": {}},
+        {"notification": ["ready_alert"], "reset": "maybe"},
+        {"notification": ["ready_alert"], "reset": None},
+    ],
+)
+async def test_clear_notification_rejects_invalid_inputs(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    payload: dict,
+) -> None:
+    await mock_add_config_entry()
+    with pytest.raises(probatio.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            "clear_notification",
+            {"device_id": _device_id(hass), **payload},
+            blocking=True,
+        )
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_clear_notification_services_yaml_and_translations_cover_all_flags(
+    lang: str, model: str
+) -> None:
+    del model
+    component_dir = (
+        pathlib.Path(__file__).parent.parent / "custom_components" / "pitboss"
+    )
+    services_yaml = load_yaml(str(component_dir / "services.yaml"))
+    assert isinstance(services_yaml, dict)
+    yaml_options = services_yaml["clear_notification"]["fields"]["notification"][
+        "selector"
+    ]["select"]["options"]
+    assert len(yaml_options) == len(set(yaml_options))
+
+    translations = json.loads(
+        (component_dir / "translations" / f"{lang}.json").read_text()
+    )
+    translated_options = translations["selector"]["notification"]["options"]
+    expected_flags = {flag.name.lower() for flag in NotificationFlag if flag.name}
+    assert set(yaml_options) == expected_flags
+    assert set(translated_options) == expected_flags

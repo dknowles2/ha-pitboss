@@ -77,6 +77,18 @@
     }
   },
   "selector": {
+    "notification": {
+      "options": {
+        "grill_temperature_reached": "Temperatura do grelhador atingida",
+        "probe_1_temperature_reached": "Temperatura da sonda 1 atingida",
+        "probe_2_temperature_reached": "Temperatura da sonda 2 atingida",
+        "probe_3_temperature_reached": "Temperatura da sonda 3 atingida",
+        "probe_4_temperature_reached": "Temperatura da sonda 4 atingida",
+        "high_temperature_alert": "Alerta de temperatura alta",
+        "low_temperature_alert": "Alerta de temperatura baixa",
+        "ready_alert": "Alerta de pronto"
+      }
+    },
     "protocol": {
       "options": {
         "ble": "Bluetooth",
@@ -87,6 +99,24 @@
     }
   },
   "services": {
+    "clear_notification": {
+      "name": "Limpar notificação",
+      "description": "Descarta ou repõe uma ou mais notificações ativas nos grelhadores que o suportam.",
+      "fields": {
+        "device_id": {
+          "name": "Grelhador",
+          "description": "O grelhador PitBoss onde limpar as notificações."
+        },
+        "notification": {
+          "name": "Notificação",
+          "description": "Uma ou mais notificações a limpar."
+        },
+        "reset": {
+          "name": "Repor",
+          "description": "Se ativado, repõe a notificação em vez de apenas a descartar."
+        }
+      }
+    },
     "set_grill_password": {
       "name": "Definir palavra-passe do grelhador",
       "description": "Define ou remove a palavra-passe do grelhador. O grelhador usa a mesma palavra-passe para as ligações Bluetooth e de rede. O Home Assistant guarda a nova palavra-passe ao mesmo tempo.",
