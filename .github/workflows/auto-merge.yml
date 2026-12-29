@@ -11,7 +11,11 @@ permissions:
 jobs:
   automerge:
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]' # Only run for Dependabot PRs
+    # Run only for Dependabot PRs originating from this repository (not forks).
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
 
     steps:
       # GitHub starts no workflows for a merge made with GITHUB_TOKEN. The
