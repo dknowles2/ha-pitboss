@@ -46,7 +46,7 @@ this integration.
 | `climate` | Grill temperature and HVAC action; turn off only (safety) |
 | `light` | The grill's built-in light, if the model has one |
 | `number` | Target temperatures for probes, optional grill setpoint, and fan speed (where supported) |
-| `select` | The temperature unit the grill itself displays |
+| `select` | The temperature unit the grill itself displays, and griddle heat level (where supported) |
 | `sensor` | Probe temperatures, recipe progress, firmware version, controller uptime and free memory, and an optional grill temperature |
 | `switch` | Grill module power (turn off only) and the primer motor |
 
@@ -63,6 +63,7 @@ this integration.
 - **Binary sensor (`Meat probe control`):** Shows whether the grill has a meat probe control port.
 - **Binary sensor (errors and state):** Errors for the probes, startup, high temperature, fan, igniter, auger, and empty hopper. There are also sensors that show whether the fan, igniter and auger are on.
 - **Select (`Grill temperature unit`):** Changes the unit on the *grill's own panel*. It does not change the unit in Home Assistant, which comes from your Home Assistant unit system.
+- **Select (`Griddle heat level`):** Sets the griddle heat level (`low`, `medium`, or `high`) on grills whose control board supports `set-griddle-temp` (no currently catalogued models expose this command yet; it appears automatically as definitions add it). Because the grill does not report back a griddle heat level, Home Assistant shows and restores the last level it sent.
 - **Button (`Restart controller`):** Restarts the grill's WiFi controller. Use this if the controller stops responding.
 - **Button (`Request fast updates`):** Asks the grill to send its status every 5 seconds for the next 5 minutes. It works only while the grill is on, and only with the `wss` protocol.
 - **Sensor (`Firmware version`, `Controller uptime`, `Controller free memory`):** Information for finding problems. It is updated less often than the state of the grill.

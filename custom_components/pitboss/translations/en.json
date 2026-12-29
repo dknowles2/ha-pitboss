@@ -65,6 +65,17 @@
       "wrong_password": "The grill rejected that password."
     }
   },
+  "entity": {
+    "select": {
+      "griddle_heat_level": {
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      }
+    }
+  },
   "selector": {
     "protocol": {
       "options": {
