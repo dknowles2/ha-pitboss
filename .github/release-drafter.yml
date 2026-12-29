@@ -13,6 +13,10 @@ categories:
     when:
       labels:
         - bug
+  - title: '🌐 Translations'
+    when:
+      labels:
+        - translations
   - title: '📋 Other changes'
   - title: '🧩 Dependency updates'
     when:
@@ -54,6 +58,14 @@ autolabeler:
     files:
       - '*.md'
       - 'docs/**'
+  - labels: ['translations']
+    branch:
+      - '/^(i18n|l10n|translat)/i'
+    title:
+      - '/^(i18n|l10n)(\([^)]+\))?:/i'
+      - '/\btranslation/i'
+    files:
+      - 'custom_components/pitboss/translations/!(en).json'
   - labels: ['github_actions']
     files:
       - '.github/workflows/**'
