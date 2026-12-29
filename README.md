@@ -45,7 +45,7 @@ this integration.
 | `button` | Restart the controller; request fast updates |
 | `climate` | Grill temperature and HVAC action; turn off only (safety) |
 | `light` | The grill's built-in light, if the model has one |
-| `number` | Target temperatures for probes, optional grill setpoint, and fan speed (where supported) |
+| `number` | Target temperatures for probes, optional grill setpoint, fan speed, and high/low temperature alerts (where supported) |
 | `select` | The temperature unit the grill itself displays, and griddle heat level (where supported) |
 | `sensor` | Probe temperatures, recipe progress, firmware version, controller uptime and free memory, and an optional grill temperature |
 | `switch` | Grill module power (turn off only) and the primer motor |
@@ -56,6 +56,7 @@ this integration.
 - **Sensor (`MPC`/`P2`–`P4`, or `Probe 1`–`Probe 4`):** The probe temperatures, in the unit that the grill uses. If the grill has a meat probe control port, probe 1 is named `MPC`, which is the label next to the port. On other grills, the probes have numbers. Only the probes that your grill has are enabled.
 - **Number (`… target`):** A target temperature for each probe that the grill supports. You can set a target while the probe is unplugged or the grill is off. The integration keeps the target and sends it when the grill comes on.
 - **Number (`Fan speed`):** Sets the target fan speed percentage on grills whose control board supports `set-fan-speed` (no currently catalogued models expose this command yet; it appears automatically as definitions add it). Because the grill does not report back a numeric fan speed, Home Assistant shows and restores the last speed it sent.
+- **Number (`High temperature alert` / `Low temperature alert`):** Sets high and low temperature alert thresholds on grills whose control board supports `set-high-temp-alert` / `set-low-temp-alert` (no currently catalogued models expose these commands yet; they appear automatically as definitions add them). Because the grill does not report back alert thresholds, Home Assistant shows and restores the last thresholds it sent.
 - **Sensor (`Smoker temperature`), disabled by default:** The temperature of the smoke box. 111 of the 137 models report this value, and other models do not get this entity. It is separate from the grill temperature. It is disabled because we have not compared the value with a real grill. It may not be useful if your grill has no separate smoke box.
 - **Sensor (`Chamber temperature`) and number (`Chamber setpoint`), both disabled by default:** The same temperature and the same control as the climate entity, but you can choose their unit. Home Assistant lets you choose the unit of a `sensor` or `number` entity, but not of a `climate` entity. For example, you can show the grill in °F while the rest of Home Assistant uses °C. To do this, enable these two entities and choose the unit in the settings of each one. Keep the climate entity as well, because voice assistants use it and it shows what the grill is doing. If you change one of the two controls, the other changes immediately.
 - **Binary sensor (`… target reached`):** One for each probe. It is on when the probe has reached its target.

@@ -7,6 +7,7 @@ from typing import Literal
 from homeassistant.components.number import (
     NumberEntity,
     NumberEntityDescription,
+    NumberExtraStoredData,
     RestoreNumber,
 )
 from homeassistant.components.number.const import NumberDeviceClass
@@ -64,8 +65,14 @@ async def async_setup_entry(
         if description.probe_number <= probe_count
     ]
     entities.append(ChamberSetpoint(coordinator, entry.unique_id))
-    if "set-fan-speed" in coordinator.api.spec.control_board.commands:
+    commands = coordinator.api.spec.control_board.commands
+    if "set-fan-speed" in commands:
         entities.append(FanSpeedNumber(coordinator, entry.unique_id))
+    for alert_description in TEMP_ALERT_DESCRIPTIONS:
+        if alert_description.command in commands:
+            entities.append(
+                TemperatureAlertNumber(coordinator, entry.unique_id, alert_description)
+            )
     async_add_entities(entities)
 
 
@@ -344,4 +351,141 @@ class FanSpeedNumber(BaseEntity, RestoreNumber):
         except TimeoutError as ex:
             raise HomeAssistantError(f"Could not set fan speed: {ex}") from ex
         self._attr_native_value = speed
+        self.async_write_ha_state()
+
+
+@dataclass(frozen=True, kw_only=True)
+class TempAlertNumberEntityDescription(NumberEntityDescription):
+    """Describes a PitBoss temperature alert threshold number entity."""
+
+    key: Literal["high_temp_alert", "low_temp_alert"]
+    command: Literal["set-high-temp-alert", "set-low-temp-alert"]
+    device_class: NumberDeviceClass = NumberDeviceClass.TEMPERATURE
+
+
+TEMP_ALERT_DESCRIPTIONS = (
+    TempAlertNumberEntityDescription(
+        key="high_temp_alert",
+        command="set-high-temp-alert",
+        name="High temperature alert",
+        icon="mdi:thermometer-chevron-up",
+    ),
+    TempAlertNumberEntityDescription(
+        key="low_temp_alert",
+        command="set-low-temp-alert",
+        name="Low temperature alert",
+        icon="mdi:thermometer-chevron-down",
+    ),
+)
+
+DEFAULT_TEMP_ALERT_MAX_FAHRENHEIT = 650
+_VALID_TEMP_UNITS = (UnitOfTemperature.CELSIUS, UnitOfTemperature.FAHRENHEIT)
+
+
+class TemperatureAlertNumber(BaseEntity, RestoreNumber):
+    """High or low temperature alert threshold for grills that support it.
+
+    `StateDict` does not report alert thresholds, so this entity remembers and
+    restores the last threshold sent to the grill, preserving its original unit
+    across offline restarts and converting it if the grill's panel unit changes.
+    """
+
+    entity_description: TempAlertNumberEntityDescription
+    _attr_native_step = 1.0
+    _attr_native_min_value = 0.0
+
+    def __init__(
+        self,
+        coordinator: PitBossDataUpdateCoordinator,
+        entry_unique_id: str,
+        entity_description: TempAlertNumberEntityDescription,
+    ) -> None:
+        super().__init__(coordinator, entry_unique_id)
+        self.entity_description = entity_description
+        self._attr_unique_id = f"{entity_description.key}_{entry_unique_id}"
+        self._value: int | None = None
+        self._value_unit: str | None = None
+
+    def _max_for_unit(self, unit: str) -> float:
+        accepted_f = self.coordinator.accepted_setpoints(UnitOfTemperature.FAHRENHEIT)
+        max_f = max(
+            float(DEFAULT_TEMP_ALERT_MAX_FAHRENHEIT),
+            max(accepted_f, default=0.0),
+        )
+        if unit == UnitOfTemperature.FAHRENHEIT:
+            return max_f
+        return float(
+            math.ceil(
+                TemperatureConverter.convert(
+                    max_f, UnitOfTemperature.FAHRENHEIT, UnitOfTemperature.CELSIUS
+                )
+            )
+        )
+
+    @property
+    def native_unit_of_measurement(self) -> str:
+        return self.coordinator.grill_unit
+
+    @property
+    def native_max_value(self) -> float:
+        return self._max_for_unit(self.coordinator.grill_unit)
+
+    @property
+    def native_value(self) -> float | None:
+        if self._value is None:
+            return None
+        unit = self.coordinator.grill_unit
+        if self._value_unit and self._value_unit != unit:
+            converted = round(
+                TemperatureConverter.convert(float(self._value), self._value_unit, unit)
+            )
+            return max(0, min(int(self._max_for_unit(unit)), converted))
+        return self._value
+
+    @property
+    def extra_restore_state_data(self) -> NumberExtraStoredData:
+        """Persist the threshold in the unit it was set in to avoid unit-flip drift."""
+        if self._value is not None and self._value_unit is not None:
+            return NumberExtraStoredData(
+                native_max_value=self._max_for_unit(self._value_unit),
+                native_min_value=self._attr_native_min_value,
+                native_step=self._attr_native_step,
+                native_unit_of_measurement=self._value_unit,
+                native_value=self._value,
+            )
+        return super().extra_restore_state_data
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the last alert threshold sent to the grill."""
+        await super().async_added_to_hass()
+        last_data = await self.async_get_last_number_data()
+        if (
+            last_data is None
+            or last_data.native_value is None
+            or not math.isfinite(last_data.native_value)
+        ):
+            return
+        stored_unit = last_data.native_unit_of_measurement
+        if stored_unit not in _VALID_TEMP_UNITS:
+            return
+        restored = round(last_data.native_value)
+        if 0 <= restored <= self._max_for_unit(stored_unit):
+            self._value = restored
+            self._value_unit = stored_unit
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Send the alert threshold to the grill."""
+        temp = round(value)
+        label = str(self.entity_description.name).lower()
+        try:
+            if self.entity_description.key == "high_temp_alert":
+                await self.coordinator.api.set_high_temp_alert(temp)
+            else:
+                await self.coordinator.api.set_low_temp_alert(temp)
+        except PytbossError as ex:
+            raise HomeAssistantError(f"Could not set {label}: {ex}") from ex
+        except TimeoutError as ex:
+            raise HomeAssistantError(f"Could not set {label}: {ex}") from ex
+        self._value = temp
+        self._value_unit = self.coordinator.grill_unit
         self.async_write_ha_state()
