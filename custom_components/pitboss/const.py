@@ -1,7 +1,10 @@
 """Constants for pitboss."""
 
+import ipaddress
 from datetime import timedelta
 from logging import Logger, getLogger
+
+from pytboss.socket import DEFAULT_PORT as DEFAULT_SOCKET_PORT
 
 LOGGER: Logger = getLogger(__package__)
 
@@ -40,8 +43,73 @@ SYS_INFO_INTERVAL = 60.0
 PROTOCOL_WSS = "wss"
 PROTOCOL_BLE = "ble"
 PROTOCOL_LOCAL = "local"
-ALL_PROTOCOLS = (PROTOCOL_BLE, PROTOCOL_LOCAL, PROTOCOL_WSS)
+PROTOCOL_SOCKET = "socket"
+HOST_PROTOCOLS = (PROTOCOL_LOCAL, PROTOCOL_SOCKET)
+ALL_PROTOCOLS = (PROTOCOL_BLE, PROTOCOL_LOCAL, PROTOCOL_SOCKET, PROTOCOL_WSS)
 DEFAULT_PROTOCOL = PROTOCOL_WSS
+
+
+def parse_socket_host(
+    raw: str, default_port: int = DEFAULT_SOCKET_PORT
+) -> tuple[str, int]:
+    """Split a socket host string into `(host, port)`.
+
+    Accepts `host`, `host:port`, `[ipv6]`, `[ipv6]:port`, or a bare IPv6
+    address without a port. Raises `ValueError` if the host is empty or
+    malformed, or if the port is not an ASCII integer in `1..65535`.
+    """
+    value = raw.strip()
+    if not value:
+        raise ValueError("Host is required")
+    if any(ch.isspace() for ch in value) or "/" in value:
+        raise ValueError(f"Invalid host: {raw}")
+
+    if value.startswith("["):
+        end = value.find("]")
+        if end == -1:
+            raise ValueError(f"Invalid IPv6 host: {raw}")
+        host = value[1:end]
+        rest = value[end + 1 :]
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError as ex:
+            raise ValueError(f"Invalid IPv6 host: {raw}") from ex
+        if not rest:
+            return host, default_port
+        if not rest.startswith(":"):
+            raise ValueError(f"Invalid host/port: {raw}")
+        port_str = rest[1:]
+    elif value.count(":") == 1:
+        host, port_str = value.rsplit(":", 1)
+        if not host:
+            raise ValueError("Host is required")
+        _validate_hostname(host, raw)
+    elif ":" in value:
+        try:
+            ipaddress.IPv6Address(value)
+        except ValueError as ex:
+            raise ValueError(f"Invalid host: {raw}") from ex
+        return value, default_port
+    else:
+        _validate_hostname(value, raw)
+        return value, default_port
+
+    if not (port_str.isascii() and port_str.isdigit()):
+        raise ValueError(f"Invalid port: {port_str}")
+    port = int(port_str)
+    if not 1 <= port <= 65535:
+        raise ValueError(f"Port out of range: {port}")
+    return host, port
+
+
+def _validate_hostname(host: str, raw: str) -> None:
+    """Ensure a non-IPv6 host can be encoded as IDNA without crashing DNS lookup."""
+    try:
+        host.encode("idna")
+    except UnicodeError as ex:
+        raise ValueError(f"Invalid host: {raw}") from ex
+
+
 DEFAULT_PROBE_MIN_TEMP = 50
 DEFAULT_PROBE_MAX_TEMP = 250
 DEFAULT_PROBE_FAHRENHEIT_STEP = 1
