@@ -27,7 +27,10 @@ from pytest_homeassistant.common import (
 
 from custom_components.pitboss.const import DOMAIN, MCU_SETTLE_SECONDS
 from custom_components.pitboss.coordinator import PitBossDataUpdateCoordinator
-from custom_components.pitboss.number import TargetProbeTemperature
+from custom_components.pitboss.number import (
+    TargetProbeTemperature,
+    TemperatureAlertNumber,
+)
 
 
 @pytest.mark.parametrize("model", ["PBV4PS2"])
@@ -1038,5 +1041,275 @@ async def test_fan_speed_restore_validation(
     await hass.async_block_till_done()
 
     state = hass.states.get("number.mygrill_fan_speed")
+    assert state is not None
+    assert state.state == expected_state
+
+
+def _enable_temp_alerts(
+    mock_pitboss: Mock,
+    commands_to_add: tuple[str, ...] = ("set-high-temp-alert", "set-low-temp-alert"),
+) -> None:
+    orig_spec = mock_pitboss.spec
+    commands = dict(orig_spec.control_board.commands)
+    for slug in commands_to_add:
+        commands[slug] = Command(slug=slug, _hex="FE00", _js_func=None)
+    mock_pitboss.spec = replace(
+        orig_spec,
+        control_board=replace(orig_spec.control_board, commands=commands),
+    )
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+async def test_temp_alerts_not_created_without_commands(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+) -> None:
+    await mock_add_config_entry()
+    assert hass.states.get("number.mygrill_high_temperature_alert") is None
+    assert hass.states.get("number.mygrill_low_temperature_alert") is None
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+@pytest.mark.parametrize(
+    ("commands_to_add", "expect_high", "expect_low"),
+    [
+        (("set-high-temp-alert",), True, False),
+        (("set-low-temp-alert",), False, True),
+    ],
+)
+async def test_temp_alerts_created_independently(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+    commands_to_add: tuple[str, ...],
+    expect_high: bool,
+    expect_low: bool,
+) -> None:
+    _enable_temp_alerts(mock_pitboss, commands_to_add)
+    await mock_add_config_entry()
+    assert (
+        hass.states.get("number.mygrill_high_temperature_alert") is not None
+    ) is expect_high
+    assert (
+        hass.states.get("number.mygrill_low_temperature_alert") is not None
+    ) is expect_low
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+async def test_temp_alerts_set_unit_flip_and_clamping(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    _enable_temp_alerts(mock_pitboss)
+    entry = await mock_add_config_entry()
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data({"isFahrenheit": True, "moduleIsOn": True})
+    await hass.async_block_till_done()
+
+    # Overheat alert above max cook setpoint (420 °F on PBV4PS2) is allowed.
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": "number.mygrill_high_temperature_alert", "value": 500.6},
+        blocking=True,
+    )
+    mock_pitboss.set_high_temp_alert.assert_awaited_once_with(501)
+    high = hass.states.get("number.mygrill_high_temperature_alert")
+    assert high is not None
+    assert high.state == "501"
+    assert high.attributes["unit_of_measurement"] == "°F"
+
+    # 0 °F is valid and must clamp to 0 °C (not -18 °C) when panel flips to °C.
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": "number.mygrill_low_temperature_alert", "value": 0},
+        blocking=True,
+    )
+    mock_pitboss.set_low_temp_alert.assert_awaited_once_with(0)
+
+    # Flip grill panel to Celsius while HA stays US Customary (mismatched units).
+    coordinator.async_set_updated_data({"isFahrenheit": False, "moduleIsOn": True})
+    await hass.async_block_till_done()
+    high_mismatch = hass.states.get("number.mygrill_high_temperature_alert")
+    assert high_mismatch is not None
+    assert high_mismatch.attributes["unit_of_measurement"] == "°F"
+    # 501 °F -> 261 °C native -> 501.8 °F displayed by HA in °F.
+    assert float(high_mismatch.state) == pytest.approx(501.8, abs=0.2)
+
+    # Extra restore data preserves the original Fahrenheit threshold & unit even
+    # while the grill panel is transiently flipped to Celsius.
+    high_entity = get_entity(
+        hass,
+        "number",
+        "number.mygrill_high_temperature_alert",
+        TemperatureAlertNumber,
+    )
+    low_entity = get_entity(
+        hass,
+        "number",
+        "number.mygrill_low_temperature_alert",
+        TemperatureAlertNumber,
+    )
+    assert high_entity.extra_restore_state_data.as_dict()["native_value"] == 501
+    assert (
+        high_entity.extra_restore_state_data.as_dict()["native_unit_of_measurement"]
+        == UnitOfTemperature.FAHRENHEIT
+    )
+    assert low_entity.extra_restore_state_data.as_dict()["native_value"] == 0
+    assert (
+        low_entity.extra_restore_state_data.as_dict()["native_unit_of_measurement"]
+        == UnitOfTemperature.FAHRENHEIT
+    )
+
+    # Now switch HA to Metric to inspect native °C directly.
+    hass.config.units = METRIC_SYSTEM
+    coordinator.async_set_updated_data({"isFahrenheit": False, "moduleIsOn": True})
+    await hass.async_block_till_done()
+    high = hass.states.get("number.mygrill_high_temperature_alert")
+    low = hass.states.get("number.mygrill_low_temperature_alert")
+    assert high is not None
+    assert high.state == "261"
+    assert high.attributes["unit_of_measurement"] == "°C"
+    assert low is not None
+    assert low.state == "0"
+
+    # Mismatched Metric HA + Fahrenheit grill: bounds convert to °C and state
+    # displays in °C while keeping the exact °F value internally.
+    coordinator.async_set_updated_data({"isFahrenheit": True, "moduleIsOn": True})
+    await hass.async_block_till_done()
+    high_c_ha = hass.states.get("number.mygrill_high_temperature_alert")
+    assert high_c_ha is not None
+    assert high_c_ha.attributes["unit_of_measurement"] == "°C"
+    assert high_c_ha.attributes["min"] == pytest.approx(-17.8, abs=0.1)
+    assert high_c_ha.attributes["max"] == pytest.approx(343.3, abs=0.2)
+
+    # Flipping HA back to US Customary recovers the exact original value without F->C->F drift.
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    coordinator.async_set_updated_data({"isFahrenheit": True, "moduleIsOn": True})
+    await hass.async_block_till_done()
+    high = hass.states.get("number.mygrill_high_temperature_alert")
+    assert high is not None
+    assert high.state == "501"
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+@pytest.mark.parametrize(
+    ("entity_id", "api_method"),
+    [
+        ("number.mygrill_high_temperature_alert", "set_high_temp_alert"),
+        ("number.mygrill_low_temperature_alert", "set_low_temp_alert"),
+    ],
+)
+@pytest.mark.parametrize(
+    "raised",
+    [
+        UnsupportedOperation(),
+        RPCError("failed", 500),
+        Unauthorized("nope", 401),
+        NotConnectedError("offline"),
+        TimeoutError(),
+    ],
+)
+async def test_temp_alerts_wrap_errors_and_preserve_prior_state(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+    entity_id: str,
+    api_method: str,
+    raised: Exception,
+) -> None:
+    hass.config.units = US_CUSTOMARY_SYSTEM
+    _enable_temp_alerts(mock_pitboss)
+    entry = await mock_add_config_entry()
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data({"isFahrenheit": True, "moduleIsOn": True})
+    await hass.async_block_till_done()
+
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": entity_id, "value": 300},
+        blocking=True,
+    )
+    getattr(mock_pitboss, api_method).side_effect = raised
+
+    with pytest.raises(HomeAssistantError, match="Could not set ") as exc_info:
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": entity_id, "value": 350},
+            blocking=True,
+        )
+    assert exc_info.value.__cause__ is raised
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.state == "300"
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+@pytest.mark.parametrize(
+    ("stored_value", "stored_unit", "grill_is_f", "ha_units", "expected_state"),
+    [
+        # Offline restart with stored °C, then grill comes online in °C: exact, no drift.
+        (177.0, UnitOfTemperature.CELSIUS, False, METRIC_SYSTEM, "177"),
+        # Stored °C restored onto a °F grill converts cleanly.
+        (100.0, UnitOfTemperature.CELSIUS, True, US_CUSTOMARY_SYSTEM, "212"),
+        # Stored 0 °F restored onto a °C grill clamps to 0 °C.
+        (0.0, UnitOfTemperature.FAHRENHEIT, False, METRIC_SYSTEM, "0"),
+        # Stored max 650 °F restored onto a °C grill stays within °C max.
+        (650.0, UnitOfTemperature.FAHRENHEIT, False, METRIC_SYSTEM, "343"),
+        # Invalid/missing unit or out-of-range/non-finite value is ignored.
+        (100.0, None, True, US_CUSTOMARY_SYSTEM, "unknown"),
+        (100.0, "bogus", True, US_CUSTOMARY_SYSTEM, "unknown"),
+        (300.0, UnitOfTemperature.KELVIN, True, US_CUSTOMARY_SYSTEM, "unknown"),
+        (-5.0, UnitOfTemperature.FAHRENHEIT, True, US_CUSTOMARY_SYSTEM, "unknown"),
+        (999.0, UnitOfTemperature.FAHRENHEIT, True, US_CUSTOMARY_SYSTEM, "unknown"),
+        (
+            float("nan"),
+            UnitOfTemperature.FAHRENHEIT,
+            True,
+            US_CUSTOMARY_SYSTEM,
+            "unknown",
+        ),
+        (None, UnitOfTemperature.FAHRENHEIT, True, US_CUSTOMARY_SYSTEM, "unknown"),
+    ],
+)
+async def test_temp_alerts_restore_validation(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+    stored_value: float | None,
+    stored_unit: str | None,
+    grill_is_f: bool,
+    ha_units,
+    expected_state: str,
+) -> None:
+    _enable_temp_alerts(mock_pitboss)
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (
+                State("number.mygrill_low_temperature_alert", "unavailable"),
+                {
+                    "native_min_value": 0.0,
+                    "native_max_value": 650.0,
+                    "native_step": 1.0,
+                    "native_unit_of_measurement": stored_unit,
+                    "native_value": stored_value,
+                },
+            )
+        ],
+    )
+
+    entry = await mock_add_config_entry()
+    hass.config.units = ha_units
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data({"isFahrenheit": grill_is_f, "moduleIsOn": True})
+    await hass.async_block_till_done()
+
+    state = hass.states.get("number.mygrill_low_temperature_alert")
     assert state is not None
     assert state.state == expected_state
