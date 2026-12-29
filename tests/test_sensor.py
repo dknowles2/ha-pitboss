@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import timedelta
 from typing import cast
 from unittest.mock import Mock
@@ -494,3 +495,38 @@ async def test_no_smoker_sensor_on_a_board_that_never_reports_one(
     assert (
         registry.async_get_entity_id("sensor", DOMAIN, "probe1_mygrillid") is not None
     )
+
+
+@pytest.mark.parametrize("model", ["PB1150PS3"])
+async def test_recipe_sensors_use_typed_has_recipe_functionality(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    """Recipe sensors follow `spec.has_recipe_functionality` rather than raw JSON."""
+    mock_pitboss.spec = replace(
+        mock_pitboss.spec,
+        has_recipe_functionality=True,
+        json={},
+    )
+    await mock_add_config_entry()
+    assert hass.states.get("sensor.mygrill_recipe_time") is not None
+    assert hass.states.get("sensor.mygrill_recipe_step") is not None
+
+
+@pytest.mark.parametrize("model", ["PB1150PS3"])
+async def test_recipe_sensors_ignore_raw_json_when_typed_flag_is_false(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    """Raw JSON does not create recipe sensors when `has_recipe_functionality` is False."""
+    mock_pitboss.spec = replace(
+        mock_pitboss.spec,
+        has_recipe_functionality=False,
+        json={"has_recipe_functionality": 1},
+    )
+    await mock_add_config_entry()
+    assert hass.states.get("sensor.mygrill_probe_1") is not None
+    assert hass.states.get("sensor.mygrill_recipe_time") is None
+    assert hass.states.get("sensor.mygrill_recipe_step") is None

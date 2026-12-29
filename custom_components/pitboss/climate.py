@@ -56,14 +56,20 @@ class GrillClimate(BaseEntity, ClimateEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, list[float]] | None:
-        """Return the setpoints that the board accepts.
+        """Return the accepted setpoints and optional smoke-mode temperatures.
 
-        The board ignores all other values and gives no error. A dashboard can
-        use this list to offer only the values that work.
+        Both lists are in the grill's native temperature unit. The board
+        ignores setpoints outside `allowed_setpoints`; `smoke_mode_temps` is
+        informational when declared by the model.
         """
+        attrs: dict[str, list[float]] = {}
         if accepted := self._accepted_setpoints:
-            return {"allowed_setpoints": accepted}
-        return None
+            attrs["allowed_setpoints"] = accepted
+        if smoke_temps := self.coordinator.smoke_mode_temps(
+            self.native_temperature_unit
+        ):
+            attrs["smoke_mode_temps"] = smoke_temps
+        return attrs or None
 
     @property
     def target_temperature_step(self) -> float:
