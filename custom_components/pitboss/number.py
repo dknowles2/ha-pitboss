@@ -1,5 +1,6 @@
 """Number platform for pitboss."""
 
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -10,11 +11,13 @@ from homeassistant.components.number import (
 )
 from homeassistant.components.number.const import NumberDeviceClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import PERCENTAGE, UnitOfTemperature
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util.unit_conversion import TemperatureConverter
+from pytboss.exceptions import Error as PytbossError
 
 from .const import (
     DEFAULT_PROBE_CELSIUS_STEP,
@@ -61,6 +64,8 @@ async def async_setup_entry(
         if description.probe_number <= probe_count
     ]
     entities.append(ChamberSetpoint(coordinator, entry.unique_id))
+    if "set-fan-speed" in coordinator.api.spec.control_board.commands:
+        entities.append(FanSpeedNumber(coordinator, entry.unique_id))
     async_add_entities(entities)
 
 
@@ -280,3 +285,63 @@ class TargetProbeTemperature(BaseEntity, RestoreNumber):
             UnitOfTemperature.FAHRENHEIT,
             self.native_unit_of_measurement,
         )
+
+
+class FanSpeedNumber(BaseEntity, RestoreNumber):
+    """Target fan speed percentage for grills that support fan mode.
+
+    `StateDict` does not report a numeric fan speed, so this entity remembers
+    and restores the last speed sent to the grill.
+    """
+
+    _attr_icon = "mdi:fan"
+    _attr_native_unit_of_measurement = PERCENTAGE
+
+    def __init__(
+        self,
+        coordinator: PitBossDataUpdateCoordinator,
+        entry_unique_id: str,
+    ) -> None:
+        super().__init__(coordinator, entry_unique_id)
+        self._attr_unique_id = f"fan_speed_{entry_unique_id}"
+        self._attr_name = "Fan speed"
+        spec = coordinator.api.spec
+        raw_min = spec.fan_mode_min_speed
+        raw_max = spec.fan_mode_max_speed
+        min_val = raw_min if raw_min is not None and 0 <= raw_min <= 100 else 0
+        max_val = raw_max if raw_max is not None and 0 <= raw_max <= 100 else 100
+        if min_val > max_val:
+            min_val, max_val = 0, 100
+        raw_step = spec.fan_mode_speed_step
+        step = raw_step if raw_step is not None and raw_step > 0 else 1
+        if max_val > min_val and step > max_val - min_val:
+            step = 1
+        self._attr_native_min_value = float(min_val)
+        self._attr_native_max_value = float(max_val)
+        self._attr_native_step = float(step)
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the last fan speed sent to the grill."""
+        await super().async_added_to_hass()
+        last_data = await self.async_get_last_number_data()
+        if (
+            last_data is None
+            or last_data.native_value is None
+            or not math.isfinite(last_data.native_value)
+        ):
+            return
+        restored = round(last_data.native_value)
+        if self._attr_native_min_value <= restored <= self._attr_native_max_value:
+            self._attr_native_value = restored
+
+    async def async_set_native_value(self, value: float) -> None:
+        """Set the target fan speed percentage."""
+        speed = round(value)
+        try:
+            await self.coordinator.api.set_fan_speed(speed)
+        except PytbossError as ex:
+            raise HomeAssistantError(f"Could not set fan speed: {ex}") from ex
+        except TimeoutError as ex:
+            raise HomeAssistantError(f"Could not set fan speed: {ex}") from ex
+        self._attr_native_value = speed
+        self.async_write_ha_state()
