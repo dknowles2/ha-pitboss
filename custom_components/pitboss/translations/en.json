@@ -30,7 +30,7 @@
           "model": "The model is needed to properly communicate with your grill",
           "password": "The password for your grill, NOT your PitBoss account",
           "protocol": "The protocol to use to connect to your grill.",
-          "host": "The grill's address on your network. Only used by the local connection."
+          "host": "The grill's address on your network. Used by local HTTP and local TCP socket connections (TCP socket accepts optional :port, default 8081)."
         }
       },
       "reconfigure": {
@@ -45,7 +45,7 @@
           "model": "The model is needed to properly communicate with your grill",
           "password": "The password for your grill, NOT your PitBoss account",
           "protocol": "The protocol to use to connect to your grill.",
-          "host": "The grill's address on your network. Only used by the local connection."
+          "host": "The grill's address on your network. Used by local HTTP and local TCP socket connections (TCP socket accepts optional :port, default 8081)."
         }
       },
       "reauth_confirm": {
@@ -58,7 +58,8 @@
     },
     "error": {
       "host_required": "A host is required for a local connection.",
-      "cannot_connect": "No grill answered at that address. Not every grill has the local interface enabled, and it cannot be turned on from here.",
+      "invalid_host": "Invalid host or port. Enter a hostname or IP address, optionally followed by :port.",
+      "cannot_connect": "No grill answered at that address. Not every grill or firmware supports this local interface, and it cannot be turned on from here.",
       "invalid_auth": "A grill answered at that address but refused the connection.",
       "not_a_grill": "Something answered at that address, but it is not a grill.",
       "wrong_password": "The grill rejected that password."
@@ -69,7 +70,8 @@
       "options": {
         "ble": "Bluetooth",
         "wss": "Cloud",
-        "local": "Local"
+        "local": "Local (HTTP)",
+        "socket": "Local (TCP socket)"
       }
     }
   },

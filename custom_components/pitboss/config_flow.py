@@ -25,7 +25,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig
 from pytboss import api, grills, http, wss
-from pytboss.exceptions import NotConnectedError, RPCError, Unauthorized
+from pytboss import socket as pb_socket
+from pytboss.exceptions import (
+    GrillUnavailable,
+    NotConnectedError,
+    RPCError,
+    Unauthorized,
+)
 from pytboss.transport import Transport
 
 from .const import (
@@ -33,9 +39,12 @@ from .const import (
     CONF_ENABLE_REMOTE_START,
     DEFAULT_PROTOCOL,
     DOMAIN,
+    HOST_PROTOCOLS,
     LOGGER,
     PROTOCOL_LOCAL,
+    PROTOCOL_SOCKET,
     PROTOCOL_WSS,
+    parse_socket_host,
 )
 
 VALIDATION_TIMEOUT = 10.0
@@ -43,29 +52,45 @@ VALIDATION_TIMEOUT = 10.0
 
 
 async def _validate_local(protocol: str, host: str) -> dict[str, str] | None:
-    """Check that a grill answers at `host`.
+    """Check that a grill answers at `host` for local HTTP or TCP socket.
 
-    This function tries to connect. It does not read the `http.enable` setting,
-    because there is no other connection to read it with at this point. If the
-    grill's HTTP interface is off, the user sees the same error as for a wrong
+    This function tries to connect (and for TCP socket, sends `RPC.Ping`). It
+    does not read `http.enable`, because there is no other connection to read
+    it with at this point. If the grill's local interface is disabled or not
+    supported by its firmware, the user sees the same error as for a wrong
     address.
     """
-    if protocol != PROTOCOL_LOCAL:
+    if protocol not in HOST_PROTOCOLS:
         return None
     if not host:
         return {CONF_HOST: "host_required"}
-    # Use a short time limit, not the 30 s default of the transport. The form
-    # stays open during this time, and an address that does not answer is a
-    # common error.
-    conn = http.HttpConnection(host, timeout=VALIDATION_TIMEOUT)
+    if protocol == PROTOCOL_SOCKET:
+        try:
+            parsed_host, port = parse_socket_host(host)
+        except ValueError:
+            return {CONF_HOST: "invalid_host"}
+        conn: Transport = pb_socket.SocketConnection(
+            parsed_host, port, timeout=VALIDATION_TIMEOUT
+        )
+    else:
+        # Use a short time limit, not the 30 s default of the transport. The
+        # form stays open during this time, and an address that does not answer
+        # is a common error.
+        conn = http.HttpConnection(host, timeout=VALIDATION_TIMEOUT)
     try:
-        await conn.connect()
+        async with timeout(VALIDATION_TIMEOUT):
+            await conn.connect()
+            if protocol == PROTOCOL_SOCKET:
+                await conn.send_command("RPC.Ping", {}, timeout=VALIDATION_TIMEOUT)
     except Unauthorized:
         # A device answered with RPC, but refused the connection. This is rare,
         # because only some Mongoose builds refuse at the HTTP layer. "No grill
         # answered" would be incorrect here.
         LOGGER.debug("Grill at %s rejected the connection", host)
         return {CONF_HOST: "invalid_auth"}
+    except GrillUnavailable:
+        LOGGER.debug("No grill answering socket at %s", host)
+        return {CONF_HOST: "cannot_connect"}
     except NotConnectedError:
         LOGGER.debug("No grill answering RPC at %s", host)
         return {CONF_HOST: "cannot_connect"}
@@ -117,6 +142,14 @@ async def _password_rejected(
     elif protocol == PROTOCOL_LOCAL:
         conn = http.HttpConnection(
             data[CONF_HOST], session=session, timeout=VALIDATION_TIMEOUT
+        )
+    elif protocol == PROTOCOL_SOCKET:
+        try:
+            parsed_host, port = parse_socket_host(data[CONF_HOST])
+        except ValueError:
+            return False
+        conn = pb_socket.SocketConnection(
+            parsed_host, port, timeout=VALIDATION_TIMEOUT, loop=hass.loop
         )
     else:
         return False

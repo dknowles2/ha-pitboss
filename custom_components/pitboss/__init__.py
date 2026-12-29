@@ -25,17 +25,21 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytboss import api, ble, grills, http, wss
+from pytboss import socket as pb_socket
 from pytboss.exceptions import InvalidGrill
 from pytboss.transport import Transport
 
 from .const import (
     DEFAULT_PROTOCOL,
     DOMAIN,
+    HOST_PROTOCOLS,
     LOGGER,
     MANUFACTURER,
     PROTOCOL_BLE,
     PROTOCOL_LOCAL,
+    PROTOCOL_SOCKET,
     PROTOCOL_WSS,
+    parse_socket_host,
 )
 from .coordinator import PitBossDataUpdateCoordinator
 from .services import async_register_services
@@ -121,6 +125,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         conn = http.HttpConnection(
             entry.data[CONF_HOST], session=async_get_clientsession(hass), loop=hass.loop
         )
+    elif protocol == PROTOCOL_SOCKET:
+        try:
+            host, port = parse_socket_host(entry.data[CONF_HOST])
+        except ValueError as ex:
+            raise ConfigEntryError(f"Invalid socket host: {ex}") from ex
+        conn = pb_socket.SocketConnection(host, port, loop=hass.loop)
     elif protocol == PROTOCOL_BLE:
         conn = _connect_ble(hass, entry, device_id)
     else:
@@ -170,9 +180,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         device_info,
         pitboss,
-        # HTTP has no background task that connects again. Thus the poll must
-        # do it.
-        reconnect_on_poll=protocol == PROTOCOL_LOCAL,
+        # HTTP and local TCP socket have no background task that connects
+        # again. Thus the poll must do it.
+        reconnect_on_poll=protocol in HOST_PROTOCOLS,
     )
     try:
         await coordinator.async_config_entry_first_refresh()

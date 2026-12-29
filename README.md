@@ -17,7 +17,7 @@ this integration.
 
 - **No account and no app needed.** The integration never signs in to a PitBoss account and does not use the PitBoss mobile app.
 - **Automatic discovery.** Turn on your grill, and Home Assistant finds it over Bluetooth. You can also add it manually with its device ID.
-- **Three connection protocols.** You can use Bluetooth (`ble`), the vendor's relay server (`wss`, the default), or a direct connection on your own network (`local`) if your grill supports it. You choose one during setup, and can change it later with "Reconfigure". The three work differently, so see [Connection protocols](#connection-protocols).
+- **Four connection protocols.** You can use Bluetooth (`ble`), the vendor's relay server (`wss`, the default), a direct HTTP connection (`local`), or a direct local TCP socket (`socket`) if your grill supports it. You choose one during setup, and can change it later with "Reconfigure". They work differently, so see [Connection protocols](#connection-protocols).
 - **Easy to change.** You can change the model, password, or protocol without deleting the integration. If the grill starts to reject the password, the integration asks you for the new one.
 - **Matches your grill.** The integration creates the light, primer motor, recipe sensors, probes, and probe targets that your grill model has.
 - **Updates more often while you cook.** Updates are frequent while the grill is on, and less frequent when it is in standby.
@@ -31,10 +31,11 @@ this integration.
 | `ble` | Bluetooth, directly | No |
 | `wss` (default) | `socket.dansonscorp.com`, the vendor's relay | **Yes** |
 | `local` | HTTP on your own network, directly | No |
+| `socket` | TCP socket (port 8081) on your own network, directly | No |
 
-**`wss` is not a local connection.** It is sometimes described as "WiFi", but it connects to Dansons' servers on the internet, and they pass the messages to your grill. It is the default because it is more reliable than Bluetooth. Most connection problems come from Bluetooth range and Bluetooth adapters. If you do not want to use a cloud server, choose `ble` or `local`.
+**`wss` is not a local connection.** It is sometimes described as "WiFi", but it connects to Dansons' servers on the internet, and they pass the messages to your grill. It is the default because it is more reliable than Bluetooth. Most connection problems come from Bluetooth range and Bluetooth adapters. If you do not want to use a cloud server, choose `ble`, `local`, or `socket`.
 
-**`local` stays on your own network, but not every grill supports it.** It connects to a web interface in the grill's own firmware, so it needs no cloud server and has no Bluetooth range limit. Grills with firmware version `16.x` do not have this interface. Other grills have it only if the `http.enable` setting is on, and this integration cannot turn it on. During setup, the integration tries to connect to the address you give. If no grill answers, it tells you and does not add the grill.
+**`local` and `socket` stay on your own network, but not every grill supports them.** `local` connects to a web interface in Mongoose OS firmware (grills with firmware version `16.x` do not have this interface, and other grills have it only if `http.enable` is on). `socket` connects to the local TCP socket on port 8081 (used by newer firmware including `16.x`, with real-time push updates; you can specify `host:port` or `[ipv6]:port` to override the default port). During setup, the integration tries to connect to the address you give. If no grill answers, it tells you and does not add the grill.
 
 **This integration will set up the following platforms:**
 
@@ -113,9 +114,10 @@ communicate with the grill. You do not need a PitBoss account.
 
 If Home Assistant does not find your grill, you can add it manually with its device ID.
 You then choose your exact model, enter a password if the grill has one, and choose
-how to connect: Bluetooth (`ble`), the vendor's relay server (`wss`), or a direct
-connection on your network (`local`). For `local`, you also enter the grill's network
-address. See [Connection protocols](#connection-protocols) for the differences.
+how to connect: Bluetooth (`ble`), the vendor's relay server (`wss`), a direct HTTP
+connection (`local`), or a direct TCP socket (`socket`). For `local` and `socket`, you
+also enter the grill's network address. See [Connection protocols](#connection-protocols)
+for the differences.
 
 To change the model, password, or connection protocol later, use the integration's
 "Reconfigure" option. You do not need to remove the integration and add it again.
@@ -123,9 +125,9 @@ To change the model, password, or connection protocol later, use the integration
 If the grill starts to reject your password, the integration asks you to enter it again.
 If the grill was working before, the integration first tries again for a few minutes,
 because a grill that has just restarted can reject the correct password for a short time.
-With `wss` or `local`, the integration checks your new password with the grill. If the
-grill is off or uses Bluetooth, the integration saves the password and checks it the next
-time it connects.
+With `wss`, `local`, or `socket`, the integration checks your new password with the grill.
+If the grill is off or uses Bluetooth, the integration saves the password and checks it
+the next time it connects.
 
 ## Contributions are welcome!
 

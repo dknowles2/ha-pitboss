@@ -28,6 +28,7 @@ from custom_components.pitboss.const import (
     DOMAIN,
     PROTOCOL_BLE,
     PROTOCOL_LOCAL,
+    PROTOCOL_SOCKET,
     PROTOCOL_WSS,
     STANDBY_SCAN_INTERVAL,
 )
@@ -554,6 +555,120 @@ async def test_setup_fails_permanently_for_a_model_not_in_the_catalogue(
             CONF_PASSWORD: "asdfasdf",
             CONF_PROTOCOL: PROTOCOL_WSS,
         },
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_setup_entry_socket_connects_and_forwards_platforms(
+    hass: HomeAssistant, mock_pitboss: Mock
+) -> None:
+    """The socket protocol uses SocketConnection and reconnects on poll."""
+    with patch("pytboss.socket.SocketConnection", autospec=True) as mock_sock_cls:
+        mock_pitboss.get_state.return_value = {}
+
+        entry = MockConfigEntry(
+            title="title",
+            domain=DOMAIN,
+            data={
+                CONF_DEVICE_ID: "PBL-ABC123",
+                CONF_MODEL: "PBV4PS2",
+                CONF_PASSWORD: "asdfasdf",
+                CONF_PROTOCOL: PROTOCOL_SOCKET,
+                CONF_HOST: "192.168.1.50:8082",
+            },
+            unique_id="pbl-abc123",
+        )
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert entry.state is ConfigEntryState.LOADED
+        mock_sock_cls.assert_called_once_with("192.168.1.50", 8082, loop=hass.loop)
+        assert mock_pitboss.start.await_count == 1
+
+        # Simulate a dropped TCP connection: the next poll re-establishes it.
+        mock_pitboss.is_connected.return_value = False
+        coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+        await coordinator.async_refresh()
+        assert mock_pitboss.start.await_count == 2
+
+
+async def test_setup_entry_socket_uses_default_port(
+    hass: HomeAssistant, mock_pitboss: Mock
+) -> None:
+    """A socket host without :port defaults to port 8081."""
+    with patch("pytboss.socket.SocketConnection", autospec=True) as mock_sock_cls:
+        mock_pitboss.get_state.return_value = {}
+
+        entry = MockConfigEntry(
+            title="title",
+            domain=DOMAIN,
+            data={
+                CONF_DEVICE_ID: "PBL-ABC123",
+                CONF_MODEL: "PBV4PS2",
+                CONF_PASSWORD: "",
+                CONF_PROTOCOL: PROTOCOL_SOCKET,
+                CONF_HOST: "192.168.1.50",
+            },
+            unique_id="pbl-abc123",
+        )
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    mock_sock_cls.assert_called_once_with("192.168.1.50", 8081, loop=hass.loop)
+
+
+async def test_setup_entry_socket_offline_loads_with_unavailable_entities(
+    hass: HomeAssistant, mock_pitboss: Mock
+) -> None:
+    """A powered-off socket grill still loads with unavailable entities."""
+    with patch("pytboss.socket.SocketConnection", autospec=True):
+        mock_pitboss.is_connected.return_value = False
+        mock_pitboss.start.side_effect = GrillUnavailable("refused")
+
+        entry = MockConfigEntry(
+            title="title",
+            domain=DOMAIN,
+            data={
+                CONF_DEVICE_ID: "PBL-ABC123",
+                CONF_MODEL: "PBV4PS2",
+                CONF_PASSWORD: "",
+                CONF_PROTOCOL: PROTOCOL_SOCKET,
+                CONF_HOST: "192.168.1.50",
+            },
+            unique_id="pbl-abc123",
+        )
+        entry.add_to_hass(hass)
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    climate = hass.states.get("climate.pbl_abc123_grill_temperature")
+    assert climate is not None
+    assert climate.state == STATE_UNAVAILABLE
+
+
+async def test_setup_entry_socket_invalid_host_fails_permanently(
+    hass: HomeAssistant,
+    model: str,
+) -> None:
+    entry = MockConfigEntry(
+        title="title",
+        domain=DOMAIN,
+        data={
+            CONF_DEVICE_ID: "PBL-ABC123",
+            CONF_MODEL: model,
+            CONF_PASSWORD: "",
+            CONF_PROTOCOL: PROTOCOL_SOCKET,
+            CONF_HOST: "192.168.1.50:99999",
+        },
+        unique_id="pbl-abc123",
     )
     entry.add_to_hass(hass)
     await hass.config_entries.async_setup(entry.entry_id)

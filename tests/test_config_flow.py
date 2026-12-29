@@ -17,10 +17,21 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytboss import grills
-from pytboss.exceptions import NotConnectedError, RPCError, Unauthorized
+from pytboss.exceptions import (
+    GrillUnavailable,
+    NotConnectedError,
+    RPCError,
+    Unauthorized,
+)
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.pitboss.const import DOMAIN, PROTOCOL_LOCAL, PROTOCOL_WSS
+from custom_components.pitboss.const import (
+    DOMAIN,
+    PROTOCOL_LOCAL,
+    PROTOCOL_SOCKET,
+    PROTOCOL_WSS,
+    parse_socket_host,
+)
 
 
 def _bluetooth_service_info(name: str) -> BluetoothServiceInfoBleak:
@@ -798,3 +809,315 @@ async def test_the_discovery_row_names_the_grill(hass: HomeAssistant) -> None:
     )
     flow_title = translations["config"]["flow_title"]
     assert flow_title.format(**placeholders) == "PBL-ABC123"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("192.168.1.50", ("192.168.1.50", 8081)),
+        (" 192.168.1.50:9000 ", ("192.168.1.50", 9000)),
+        ("grill.local", ("grill.local", 8081)),
+        ("[::1]", ("::1", 8081)),
+        ("[::1]:8082", ("::1", 8082)),
+        ("fe80::1", ("fe80::1", 8081)),
+    ],
+)
+def test_parse_socket_host_valid(raw: str, expected: tuple[str, int]) -> None:
+    assert parse_socket_host(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "",
+        "   ",
+        ":8081",
+        "192.168.1.50:0",
+        "192.168.1.50:70000",
+        "192.168.1.50:\u0668\u0660\u0668\u0661",
+        "192.168.1.50:\u00b2",
+        "host:abc",
+        "http://192.168.1.50:8081",
+        "192.168.1.50:8081:8082",
+        "[::1",
+        "[]:8081",
+        "[not-ipv6]",
+        "[192.168.1.50]:8081",
+        "[::1]:",
+        "[::1]extra",
+        "192.168.1.50 :8081",
+        "[ ::1 ]:8081",
+        "host with spaces",
+        "..",
+        "a" * 64,
+    ],
+)
+def test_parse_socket_host_invalid(raw: str) -> None:
+    with pytest.raises(ValueError):
+        parse_socket_host(raw)
+
+
+async def test_socket_protocol_requires_a_host(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_DEVICE_ID: "PBL-ABC123"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_MODEL: "PBV4PS2", CONF_PROTOCOL: PROTOCOL_SOCKET, CONF_HOST: ""},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_HOST: "host_required"}
+
+
+async def test_socket_protocol_rejects_invalid_host_port(hass: HomeAssistant) -> None:
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_DEVICE_ID: "PBL-ABC123"}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_MODEL: "PBV4PS2",
+            CONF_PROTOCOL: PROTOCOL_SOCKET,
+            CONF_HOST: "192.168.1.50:99999",
+        },
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_HOST: "invalid_host"}
+
+
+@pytest.mark.parametrize(
+    ("method", "raised", "expected"),
+    [
+        ("connect", GrillUnavailable("refused"), "cannot_connect"),
+        ("send_command", NotConnectedError("closed"), "cannot_connect"),
+        ("send_command", TimeoutError(), "cannot_connect"),
+        ("send_command", Unauthorized("Unauthorized", 401), "invalid_auth"),
+        ("send_command", RPCError("No handler for RPC.Ping", 404), "not_a_grill"),
+    ],
+)
+async def test_socket_protocol_distinguishes_why_it_failed(
+    hass: HomeAssistant, method: str, raised: Exception, expected: str
+) -> None:
+    with patch(
+        "custom_components.pitboss.config_flow.pb_socket.SocketConnection",
+        autospec=True,
+    ) as mock_sock:
+        getattr(mock_sock.return_value, method).side_effect = raised
+
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_DEVICE_ID: "PBL-ABC123"}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_MODEL: "PBV4PS2",
+                CONF_PROTOCOL: PROTOCOL_SOCKET,
+                CONF_HOST: "192.168.1.50:8082",
+            },
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_HOST: expected}
+    mock_sock.assert_called_once_with("192.168.1.50", 8082, timeout=10.0)
+    mock_sock.return_value.disconnect.assert_awaited_once()
+
+
+async def test_socket_protocol_creates_entry_when_grill_answers(
+    hass: HomeAssistant,
+) -> None:
+    with (
+        patch(
+            "custom_components.pitboss.config_flow.pb_socket.SocketConnection",
+            autospec=True,
+        ) as mock_sock,
+        patch(
+            "custom_components.pitboss.async_setup_entry",
+            return_value=True,
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_DEVICE_ID: "PBL-ABC123"}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_MODEL: "PBV4PS2",
+                CONF_PROTOCOL: PROTOCOL_SOCKET,
+                CONF_HOST: "192.168.1.50",
+            },
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_PROTOCOL] == PROTOCOL_SOCKET
+    assert result["data"][CONF_HOST] == "192.168.1.50"
+    mock_sock.assert_called_once_with("192.168.1.50", 8081, timeout=10.0)
+    mock_sock.return_value.connect.assert_awaited_once()
+    mock_sock.return_value.send_command.assert_awaited_once_with(
+        "RPC.Ping", {}, timeout=10.0
+    )
+    mock_sock.return_value.disconnect.assert_awaited_once()
+
+
+async def test_reconfigure_socket_skips_validation_when_host_is_unchanged(
+    hass: HomeAssistant,
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="pbl-abc123",
+        data={
+            CONF_DEVICE_ID: "PBL-ABC123",
+            CONF_MODEL: "PBV4PS2",
+            CONF_PASSWORD: "oldpw",
+            CONF_PROTOCOL: PROTOCOL_SOCKET,
+            CONF_HOST: "192.168.1.50",
+        },
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch(
+            "custom_components.pitboss.config_flow.pb_socket.SocketConnection",
+            autospec=True,
+        ) as mock_sock,
+        patch("custom_components.pitboss.async_setup_entry", return_value=True),
+    ):
+        result = await entry.start_reconfigure_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_MODEL: "PBV4PS2",
+                CONF_PASSWORD: "newpw",
+                CONF_PROTOCOL: PROTOCOL_SOCKET,
+                CONF_HOST: "192.168.1.50",
+            },
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data[CONF_PASSWORD] == "newpw"
+    mock_sock.assert_not_called()
+
+
+async def test_reconfigure_socket_revalidates_when_port_changes(
+    hass: HomeAssistant,
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="pbl-abc123",
+        data={
+            CONF_DEVICE_ID: "PBL-ABC123",
+            CONF_MODEL: "PBV4PS2",
+            CONF_PASSWORD: "oldpw",
+            CONF_PROTOCOL: PROTOCOL_SOCKET,
+            CONF_HOST: "192.168.1.50",
+        },
+    )
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.pitboss.config_flow.pb_socket.SocketConnection",
+        autospec=True,
+    ) as mock_sock:
+        mock_sock.return_value.connect.side_effect = GrillUnavailable("refused")
+        result = await entry.start_reconfigure_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_MODEL: "PBV4PS2",
+                CONF_PASSWORD: "oldpw",
+                CONF_PROTOCOL: PROTOCOL_SOCKET,
+                CONF_HOST: "192.168.1.50:8082",
+            },
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_HOST: "cannot_connect"}
+    mock_sock.assert_called_once_with("192.168.1.50", 8082, timeout=10.0)
+
+
+async def test_reconfigure_switching_local_to_socket_revalidates_same_host(
+    hass: HomeAssistant,
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="pbl-abc123",
+        data={
+            CONF_DEVICE_ID: "PBL-ABC123",
+            CONF_MODEL: "PBV4PS2",
+            CONF_PASSWORD: "oldpw",
+            CONF_PROTOCOL: PROTOCOL_LOCAL,
+            CONF_HOST: "192.168.1.50",
+        },
+    )
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.pitboss.config_flow.pb_socket.SocketConnection",
+        autospec=True,
+    ) as mock_sock:
+        mock_sock.return_value.connect.side_effect = GrillUnavailable("refused")
+        result = await entry.start_reconfigure_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_MODEL: "PBV4PS2",
+                CONF_PASSWORD: "oldpw",
+                CONF_PROTOCOL: PROTOCOL_SOCKET,
+                CONF_HOST: "192.168.1.50",
+            },
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_HOST: "cannot_connect"}
+    mock_sock.assert_called_once_with("192.168.1.50", 8081, timeout=10.0)
+
+
+async def test_socket_reauth_checks_password_over_socket(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="pbl-abc123",
+        data={
+            CONF_DEVICE_ID: "PBL-ABC123",
+            CONF_MODEL: "PBV4PS2",
+            CONF_PASSWORD: "old",
+            CONF_PROTOCOL: PROTOCOL_SOCKET,
+            CONF_HOST: "192.168.1.50:8082",
+        },
+    )
+    entry.add_to_hass(hass)
+
+    with (
+        patch(
+            "custom_components.pitboss.config_flow.pb_socket.SocketConnection",
+            autospec=True,
+        ) as mock_sock,
+        patch(
+            "custom_components.pitboss.config_flow.api.PitBoss", autospec=True
+        ) as mock_api,
+    ):
+        mock_api.return_value.get_state.side_effect = Unauthorized("nope", 401)
+        result = await entry.start_reauth_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_PASSWORD: "wrong"}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_PASSWORD: "wrong_password"}
+    mock_sock.assert_called_once_with(
+        "192.168.1.50", 8082, timeout=10.0, loop=hass.loop
+    )
+    mock_api.return_value.stop.assert_awaited_once()

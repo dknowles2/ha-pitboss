@@ -30,7 +30,7 @@
           "model": "O modelo é necessário para comunicar corretamente com o grelhador",
           "password": "A palavra-passe do grelhador, NÃO a da conta PitBoss",
           "protocol": "O protocolo a usar para ligar ao grelhador.",
-          "host": "O endereço do grelhador na rede. Só é usado pela ligação local."
+          "host": "O endereço do grelhador na rede. Usado pelas ligações locais HTTP e socket TCP (o socket TCP aceita :porta opcional, predefinição 8081)."
         }
       },
       "reconfigure": {
@@ -45,7 +45,7 @@
           "model": "O modelo é necessário para comunicar corretamente com o grelhador",
           "password": "A palavra-passe do grelhador, NÃO a da conta PitBoss",
           "protocol": "O protocolo a usar para ligar ao grelhador.",
-          "host": "O endereço do grelhador na rede. Só é usado pela ligação local."
+          "host": "O endereço do grelhador na rede. Usado pelas ligações locais HTTP e socket TCP (o socket TCP aceita :porta opcional, predefinição 8081)."
         }
       },
       "reauth_confirm": {
@@ -58,7 +58,8 @@
     },
     "error": {
       "host_required": "É necessário um anfitrião para uma ligação local.",
-      "cannot_connect": "Nenhum grelhador respondeu nesse endereço. Nem todos os grelhadores têm a interface local ativada, e não é possível ativá-la a partir daqui.",
+      "invalid_host": "Anfitrião ou porta inválidos. Introduza um nome de anfitrião ou endereço IP, opcionalmente seguido de :porta.",
+      "cannot_connect": "Nenhum grelhador respondeu nesse endereço. Nem todos os grelhadores ou firmwares suportam esta interface local, e não é possível ativá-la a partir daqui.",
       "invalid_auth": "Um grelhador respondeu nesse endereço, mas recusou a ligação.",
       "not_a_grill": "Algo respondeu nesse endereço, mas não é um grelhador.",
       "wrong_password": "O grelhador rejeitou essa palavra-passe."
@@ -69,7 +70,8 @@
       "options": {
         "ble": "Bluetooth",
         "wss": "Nuvem",
-        "local": "Local"
+        "local": "Local (HTTP)",
+        "socket": "Local (socket TCP)"
       }
     }
   },
