@@ -12,9 +12,13 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    # Only Dependabot PRs change requirements.txt without the same change in
-    # the manifest. Run for those branches only, and correct the manifest.
-    if: github.actor == 'dependabot[bot]'
+    # Only Dependabot PRs originating from this repository (not forks) change
+    # requirements.txt without the same change in the manifest. Run for those
+    # branches only, and correct the manifest.
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     steps:
       - uses: actions/checkout@v7
         with:
