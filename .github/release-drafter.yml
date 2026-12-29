@@ -2,21 +2,26 @@ name-template: $RESOLVED_VERSION
 tag-template: $RESOLVED_VERSION
 categories:
   - title: '⚠️ Breaking changes'
-    labels:
-      - breaking
+    when:
+      labels:
+        - breaking
   - title: '🚀 New features'
-    labels:
-      - enhancement
+    when:
+      labels:
+        - enhancement
   - title: '🐞 Bug fixes'
-    labels:
-      - bug
+    when:
+      labels:
+        - bug
   - title: '🌐 Translations'
-    labels:
-      - translations
+    when:
+      labels:
+        - translations
   - title: '📋 Other changes'
   - title: '🧩 Dependency updates'
-    labels:
-      - dependencies
+    when:
+      labels:
+        - dependencies
 template: |
   ## What's Changed
   $CHANGES
@@ -53,6 +58,14 @@ autolabeler:
     files:
       - '*.md'
       - 'docs/**'
+  - labels: ['translations']
+    branch:
+      - '/^(i18n|l10n|translat)/i'
+    title:
+      - '/^(i18n|l10n)(\([^)]+\))?:/i'
+      - '/\btranslation/i'
+    files:
+      - 'custom_components/pitboss/translations/!(en).json'
   - labels: ['github_actions']
     files:
       - '.github/workflows/**'
