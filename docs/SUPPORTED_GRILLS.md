@@ -9,142 +9,152 @@ This integration supports the 137 PitBoss and Louisiana Grills models below.
 Click any model name to view a photo of that grill, and check the columns to see
 which Home Assistant features it supports.
 
-| Model | Min Temp (°F) | Max Temp (°F) | Meat Probes | Light | Primer Motor | Recipe Mode |
-| ----- | -------------: | -------------: | -----------: | :---: | :-----------: | :---------: |
-| [Lexington Wi-Fi Upgrade](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/ghost%20grill.png) | 180 | 500 | 2 | — | — | — |
-| [LG0800BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG0800BL.png) | 180 | 600 | 2 | — | ✅ | — |
-| [LG1000BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG1000BL.png) | 180 | 600 | 2 | — | ✅ | — |
-| [LG1200BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG1200BL.png) | 180 | 600 | 2 | — | ✅ | — |
-| [LG1200FL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG1200FL.png) | 180 | 600 | 4 | ✅ | ✅ | — |
-| [LG1200FP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG1200FP.png) | 180 | 600 | 4 | — | ✅ | — |
-| [LG300BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG300BL.png) | 180 | 500 | 2 | — | ✅ | — |
-| [LG800FL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG800FL.png) | 180 | 600 | 4 | ✅ | ✅ | — |
-| [LG800FP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG800FP.png) | 180 | 600 | 4 | — | ✅ | — |
-| [LGV4BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LGV4BL.png) | 130 | 420 | 2 | — | ✅ | — |
-| [PB0500SP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/500sp-109.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB0820SP/SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820sp.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1000D3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/ghost%20grill.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1000NC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000NC1.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1000NXW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000NX.png) | 180 | 500 | 2 | — | — | — |
-| [PB1000PL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LAREDO-1000-2020-3-18-103.png) | ? | ? | 2 | ✅ | ✅ | — |
-| [PB1000R1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000R1.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB1000R2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000R2-2019-11-29-abby-112.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB1000S1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000S1.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB1000SC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000SC-2019-7-4-Abby-34.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB1000SC2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb1000sc2.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1000SP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000sp.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1000T1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000T1-2019-7-4-abby-35.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB1000T2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000T2-2018-11-28-abby-36.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB1000T3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000T3-117.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1000T4](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000t4-115.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1000XL/PB1000SC3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000SC3-Front-101619.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1000XLW1 (Austin XL)](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/austin-xl.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1020CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1020CS2.1.png) | 180 | 500 | 2 | — | — | — |
-| [PB1020DX](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1020DX.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1020NXW](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1020NX.png) | 180 | 500 | 2 | — | — | — |
-| [PB1100HTC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100HTC.M-Line%20Heritage.png) | 150 | 500 | 2 | — | — | — |
-| [PB1100PS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/1100ps.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1100PSC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100PSC.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1100PSC2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100PSC-126.png) | 180 | 500 | 2 | — | ✅ | ✅ |
-| [PB1100PSC3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100PSC3.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1100SP/SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100sp.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1100SPW2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100SPW2.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1150 PS3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1150PS3.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1150DX](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1150DX.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1150G/GW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/Nav-1150.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1150PS2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1150PS2-2020-5-22-107.png) | 180 | 500 | 4 | — | ✅ | ✅ |
-| [PB1150PS3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1150PS3.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1230](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pitboss-logo-transparent.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1230CS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1230CS1-2021-9-17-tank-with-cover116.png) | 180 | 500 | 2 | — | — | — |
-| [PB1230G/GW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1230G-2019-10-21-109.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1230SP/SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1230sp-112.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1250 CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1250CS2.2.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1250 NX](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250NX.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1250 PL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250PL.%20no%20shadow.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1250CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250CS-2021-10-14-EN-124.png) | 180 | 500 | 2 | — | — | — |
-| [PB1250CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1250CS2.2.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1250NX](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250NX.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1250PL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250PL.%20no%20shadow.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1285KC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1285KC-103.png) | ? | ? | 2 | ✅ | ✅ | — |
-| [PB1285PC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1285PC.Rona.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1300 M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1300M.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1300 PS4](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1300PS4.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1300M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1300M.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1300PS4](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1300PS4.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1450CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1450CS-2021-10-14-124.png) | 180 | 500 | 2 | — | — | — |
-| [PB1500NXW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1500NX.png) | 180 | 500 | 2 | — | — | — |
-| [PB1600 CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600CS-2021-10-14-EN-119.png) | 180 | 500 | 2 | — | — | — |
-| [PB1600 CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1600CS2.2.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1600 M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600M.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1600 PSE](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS.Elite2024.png) | 150 | 500 | 2 | — | — | — |
-| [PB1600AMB](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1600AMB.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1600CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600CS-2021-10-14-EN-119.png) | 180 | 500 | 2 | — | — | — |
-| [PB1600CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1600CS2.2.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1600CST](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600CST.png) | 150 | 500 | 2 | — | — | — |
-| [PB1600M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600M.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1600PS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS1-2020-5-22-single-105.png) | 180 | 500 | 4 | — | ✅ | ✅ |
-| [PB1600PS2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS2-2021-8-17-120.png) | 150 | 500 | 4 | ✅ | ✅ | ✅ |
-| [PB1600PS3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS3.png) | 180 | 500 | 2 | ✅ | ✅ | — |
-| [PB1600PS3_](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS3.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1600PS4](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1600PS4.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB1600PSE](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS.Elite2024.png) | 150 | 500 | 2 | ✅ | ✅ | — |
-| [PB1600SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600SPW.png) | 180 | 500 | 2 | — | — | — |
-| [PB1600SPW2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600SPW2.png) | 180 | 500 | 2 | — | — | — |
-| [PB2180LK](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB2180LK-2020-3-16-105.png) | ? | ? | 4 | ✅ | ✅ | — |
-| [PB340](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB340.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB340TGW1 (Tailgator)](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB340TGW1-2018-9-20-abby-22.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB440D](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440D3-2019-4-18-abby.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB440D2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440D2-2019-1-7-abby-23.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB440D3/PB456D](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb456d.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB440TG1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440TG1.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB440TGNC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440TGNC1.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB440TGR1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440TGR1.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB550G](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/550-nav-109.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB700D](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700D.Canada.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700FB](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pitboss700FB.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700FBM2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700FBM2.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700FBW2 (Classic)](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/Copper-classic-pb700-8.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB700NC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb700nc1-110.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB700R1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700R1-2019-1-22-abby-21.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700R2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700R2-2019-7-1-Abby-111.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700S](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb700s.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700S1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700S1-26.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700S2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700S2-2019-1-22-abby-27.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700SC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700SC-2019-1-22-abby-125.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB700T1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700T1-114.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB820CS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820CS1-2021-7-20-28.png) | 180 | 500 | 2 | — | — | — |
-| [PB820D](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820D.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB820D2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820D2-2019-1-7-abby-29.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB820D3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB0820D3-2019-11-7-EN-AN-FR-116.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB820D4](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820D4.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB820FB](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb820fb.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB820FBC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820FBC.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB820PS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb820ps1.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB820S](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb_820S.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB820SC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820SC.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB820T1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820T1.png) | 180 | 500 | 3 | — | ✅ | — |
-| [PB820XL/PB820ME](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/820xl.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB850AMB](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB850AMB.png) | 180 | 500 | 2 | — | — | — |
-| [PB850CS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820CS1-2021-7-20-28.png) | 180 | 500 | 2 | — | — | — |
-| [PB850CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB850CS2.2.png) | 180 | 500 | 2 | — | — | — |
-| [PB850DX](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB850DX.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB850G/GW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/850-nav-109.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PB850M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB850M.png) | 180 | 500 | 2 | — | — | — |
-| [PB850PS2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB850PS2-2020-5-26-107.png) | 180 | 500 | 2 | — | ✅ | ✅ |
-| [PB850SPW2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB850SPW2.png) | 180 | 500 | 2 | — | ✅ | — |
-| [PBV3 M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV3M.png) | 130 | 420 | 3 | — | — | — |
-| [PBV3M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV3M.png) | 130 | 420 | 3 | — | ✅ | — |
-| [PBV3NX](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PBV3NX.1.png) | 130 | 420 | 3 | — | — | — |
-| [PBV4DX](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PBV4DX.png) | 130 | 420 | 2 | — | ✅ | — |
-| [PBV4NXW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV4NX.png) | 130 | 420 | 3 | — | ✅ | — |
-| [PBV4PS2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV4PS2.png) | 130 | 420 | 2 | — | ✅ | ✅ |
-| [PBV5 P2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/ghost%20vertical.png) | 130 | 420 | 3 | — | — | — |
-| [PBV5CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV5CS1-2021-6-17-121.png) | 150 | 420 | 2 | — | ✅ | — |
-| [PBV5P2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/V5%20Competition.png) | 130 | 420 | 3 | — | ✅ | — |
-| [PBV5PL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV5PL-2020-5-6-Brunswick-104.png) | 150 | 420 | 2 | ✅ | ✅ | — |
-| [PBV6 M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV6M.png) | 130 | 420 | 3 | — | — | — |
-| [PBV6 PSE](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/V6%20Elite.png) | 130 | 420 | 2 | — | — | — |
-| [PBV6M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV6M.png) | 130 | 420 | 3 | — | ✅ | — |
-| [PBV6PSE](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/V6%20Elite.png) | 130 | 420 | 2 | ✅ | ✅ | — |
-| [PBV7P2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PBV7P2.png) | 130 | 420 | 3 | — | — | — |
-| [PBV7PW1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV7PW1_Sportsman-2021-6-30-controller123.png) | 150 | 420 | 2 | — | ✅ | — |
+- **Control Board:** Matches the prefix of your grill's device ID — useful if your
+  model has multiple variants listed below.
+- **Smoker Temp:** Creates the optional (disabled by default) `Smoker temperature`
+  sensor when supported by the control board.
+- **MPC:** Labels probe 1 as `MPC` (meat probe control) instead of `Probe 1`.
+
+Don't see your model? Model definitions live in
+[`pytboss`](https://github.com/dknowles2/pytboss) — please
+[open an issue there](https://github.com/dknowles2/pytboss/issues) to request support.
+
+| Model | Control Board | Temp Range (°F) | Meat Probes | MPC | Light | Primer Motor | Smoker Temp | Recipe Mode |
+| ----- | ------------- | --------------: | ----------: | :-: | :---: | :----------: | :---------: | :---------: |
+| [Lexington Wi-Fi Upgrade](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/ghost%20grill.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [LG0800BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG0800BL.png) | LBL | 180–600 | 2 | — | — | ✅ | — | — |
+| [LG1000BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG1000BL.png) | LBL | 180–600 | 2 | — | — | ✅ | — | — |
+| [LG1200BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG1200BL.png) | LBL | 180–600 | 2 | — | — | ✅ | — | — |
+| [LG1200FL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG1200FL.png) | LFS | 180–600 | 4 | — | ✅ | ✅ | — | — |
+| [LG1200FP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG1200FP.png) | LFS | 180–600 | 4 | — | — | ✅ | — | — |
+| [LG300BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG300BL.png) | LBL | 180–500 | 2 | — | — | ✅ | — | — |
+| [LG800FL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG800FL.png) | LFS | 180–600 | 4 | — | ✅ | ✅ | — | — |
+| [LG800FP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LG800FP.png) | LFS | 180–600 | 4 | — | — | ✅ | — | — |
+| [LGV4BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LGV4BL.png) | LBL | 130–420 | 2 | — | — | ✅ | — | — |
+| [PB0500SP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/500sp-109.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB0820SP/SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820sp.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1000D3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/ghost%20grill.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1000NC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000NC1.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1000NXW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000NX.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB1000PL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LAREDO-1000-2020-3-18-103.png) | PBG | — | 2 | — | ✅ | ✅ | ✅ | — |
+| [PB1000R1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000R1.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB1000R2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000R2-2019-11-29-abby-112.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB1000S1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000S1.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB1000SC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000SC-2019-7-4-Abby-34.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB1000SC2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb1000sc2.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1000SP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000sp.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1000T1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000T1-2019-7-4-abby-35.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB1000T2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000T2-2018-11-28-abby-36.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB1000T3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000T3-117.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1000T4](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000t4-115.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1000XL/PB1000SC3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000SC3-Front-101619.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1000XLW1 (Austin XL)](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/austin-xl.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1020CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1020CS2.1.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB1020DX](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1020DX.png) | PBL3 | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1020NXW](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1020NX.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB1100HTC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100HTC.M-Line%20Heritage.png) | PBE | 150–500 | 2 | — | — | — | ✅ | — |
+| [PB1100PS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/1100ps.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1100PSC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100PSC.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1100PSC2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100PSC-126.png) | PBL | 180–500 | 2 | ✅ | — | ✅ | ✅ | ✅ |
+| [PB1100PSC3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100PSC3.png) | PBL | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1100SP/SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100sp.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1100SPW2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1100SPW2.png) | PBC2 | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1150 PS3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1150PS3.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1150DX](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1150DX.png) | PBL3 | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1150G/GW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/Nav-1150.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1150PS2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1150PS2-2020-5-22-107.png) | PBL | 180–500 | 4 | ✅ | — | ✅ | ✅ | ✅ |
+| [PB1150PS3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1150PS3.png) | PBA | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1230](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pitboss-logo-transparent.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1230CS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1230CS1-2021-9-17-tank-with-cover116.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB1230G/GW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1230G-2019-10-21-109.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1230SP/SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1230sp-112.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1250 CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1250CS2.2.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1250 NX](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250NX.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1250 PL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250PL.%20no%20shadow.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1250CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250CS-2021-10-14-EN-124.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB1250CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1250CS2.2.png) | PBA | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1250NX](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250NX.png) | PBA | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1250PL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1250PL.%20no%20shadow.png) | PBA | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1285KC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1285KC-103.png) | PBG | — | 2 | — | ✅ | ✅ | ✅ | — |
+| [PB1285PC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1285PC.Rona.png) | PBG | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1300 M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1300M.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1300 PS4](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1300PS4.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1300M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1300M.png) | PBA | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1300PS4](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1300PS4.png) | PBA | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1450CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1450CS-2021-10-14-124.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB1500NXW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1500NX.png) | PBM2 | 180–500 | 2 | — | — | — | — | — |
+| [PB1600 CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600CS-2021-10-14-EN-119.png) | PBM2 | 180–500 | 2 | — | — | — | — | — |
+| [PB1600 CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1600CS2.2.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1600 M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600M.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1600 PSE](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS.Elite2024.png) | PBD | 150–500 | 2 | — | — | — | ✅ | — |
+| [PB1600AMB](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1600AMB.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1600CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600CS-2021-10-14-EN-119.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB1600CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1600CS2.2.png) | PBA | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1600CST](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600CST.png) | PBE | 150–500 | 2 | — | — | — | ✅ | — |
+| [PB1600M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600M.png) | PBA | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1600PS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS1-2020-5-22-single-105.png) | PBL | 180–500 | 4 | ✅ | — | ✅ | ✅ | ✅ |
+| [PB1600PS2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS2-2021-8-17-120.png) | PBP | 150–500 | 4 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [PB1600PS3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS3.png) | PBA | 180–500 | 2 | — | ✅ | ✅ | ✅ | — |
+| [PB1600PS3_](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS3.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1600PS4](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB1600PS4.png) | PBT | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB1600PSE](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600PS.Elite2024.png) | PBB | 150–500 | 2 | — | ✅ | ✅ | ✅ | — |
+| [PB1600SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600SPW.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB1600SPW2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1600SPW2.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB2180LK](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB2180LK-2020-3-16-105.png) | PBG | — | 4 | — | ✅ | ✅ | ✅ | — |
+| [PB340](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB340.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB340TGW1 (Tailgator)](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB340TGW1-2018-9-20-abby-22.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB440D](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440D3-2019-4-18-abby.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB440D2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440D2-2019-1-7-abby-23.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB440D3/PB456D](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb456d.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB440TG1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440TG1.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB440TGNC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440TGNC1.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB440TGR1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB440TGR1.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB550G](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/550-nav-109.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB700D](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700D.Canada.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700FB](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pitboss700FB.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700FBM2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700FBM2.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700FBW2 (Classic)](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/Copper-classic-pb700-8.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB700NC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb700nc1-110.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB700R1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700R1-2019-1-22-abby-21.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700R2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700R2-2019-7-1-Abby-111.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700S](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb700s.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700S1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700S1-26.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700S2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700S2-2019-1-22-abby-27.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700SC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700SC-2019-1-22-abby-125.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB700T1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB700T1-114.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB820CS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820CS1-2021-7-20-28.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB820D](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820D.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB820D2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820D2-2019-1-7-abby-29.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB820D3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB0820D3-2019-11-7-EN-AN-FR-116.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB820D4](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820D4.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB820FB](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb820fb.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB820FBC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820FBC.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB820PS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb820ps1.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB820S](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/pb_820S.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB820SC](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820SC.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB820T1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820T1.png) | PBV | 180–500 | 3 | ✅ | — | ✅ | ✅ | — |
+| [PB820XL/PB820ME](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/820xl.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB850AMB](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB850AMB.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB850CS1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820CS1-2021-7-20-28.png) | PBM | 180–500 | 2 | — | — | — | — | — |
+| [PB850CS2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB850CS2.2.png) | PBM2 | 180–500 | 2 | — | — | — | — | — |
+| [PB850DX](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB850DX.png) | PBL3 | 180–500 | 2 | ✅ | — | ✅ | ✅ | — |
+| [PB850G/GW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/850-nav-109.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB850M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB850M.png) | PBM2 | 180–500 | 2 | — | — | — | — | — |
+| [PB850PS2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB850PS2-2020-5-26-107.png) | PBL | 180–500 | 2 | ✅ | — | ✅ | ✅ | ✅ |
+| [PB850SPW2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB850SPW2.png) | PBC2 | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PBV3 M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV3M.png) | PBV2 | 130–420 | 3 | — | — | — | ✅ | — |
+| [PBV3M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV3M.png) | PBV | 130–420 | 3 | — | — | ✅ | ✅ | — |
+| [PBV3NX](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PBV3NX.1.png) | PBV2 | 130–420 | 3 | — | — | — | ✅ | — |
+| [PBV4DX](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PBV4DX.png) | PBL3 | 130–420 | 2 | — | — | ✅ | ✅ | — |
+| [PBV4NXW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV4NX.png) | PBV | 130–420 | 3 | — | — | ✅ | ✅ | — |
+| [PBV4PS2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV4PS2.png) | PBL | 130–420 | 2 | ✅ | — | ✅ | ✅ | ✅ |
+| [PBV5 P2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/ghost%20vertical.png) | PBV2 | 130–420 | 3 | — | — | — | ✅ | — |
+| [PBV5CS](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV5CS1-2021-6-17-121.png) | PBC | 150–420 | 2 | — | — | ✅ | ✅ | — |
+| [PBV5P2](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/V5%20Competition.png) | PBV | 130–420 | 3 | — | — | ✅ | ✅ | — |
+| [PBV5PL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV5PL-2020-5-6-Brunswick-104.png) | PBG | 150–420 | 2 | — | ✅ | ✅ | ✅ | — |
+| [PBV6 M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV6M.png) | PBV2 | 130–420 | 3 | — | — | — | ✅ | — |
+| [PBV6 PSE](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/V6%20Elite.png) | PBD | 130–420 | 2 | — | — | — | ✅ | — |
+| [PBV6M](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV6M.png) | PBV | 130–420 | 3 | — | — | ✅ | ✅ | — |
+| [PBV6PSE](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/V6%20Elite.png) | PBB | 130–420 | 2 | — | ✅ | ✅ | ✅ | — |
+| [PBV7P2](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PBV7P2.png) | PBV2 | 130–420 | 3 | — | — | — | ✅ | — |
+| [PBV7PW1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PBV7PW1_Sportsman-2021-6-30-controller123.png) | PBC | 150–420 | 2 | — | — | ✅ | ✅ | — |

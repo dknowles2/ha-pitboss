@@ -31,8 +31,18 @@ This integration supports the {count} PitBoss and Louisiana Grills models below.
 Click any model name to view a photo of that grill, and check the columns to see
 which Home Assistant features it supports.
 
-| Model | Min Temp (°F) | Max Temp (°F) | Meat Probes | Light | Primer Motor | Recipe Mode |
-| ----- | -------------: | -------------: | -----------: | :---: | :-----------: | :---------: |
+- **Control Board:** Matches the prefix of your grill's device ID — useful if your
+  model has multiple variants listed below.
+- **Smoker Temp:** Creates the optional (disabled by default) `Smoker temperature`
+  sensor when supported by the control board.
+- **MPC:** Labels probe 1 as `MPC` (meat probe control) instead of `Probe 1`.
+
+Don't see your model? Model definitions live in
+[`pytboss`](https://github.com/dknowles2/pytboss) — please
+[open an issue there](https://github.com/dknowles2/pytboss/issues) to request support.
+
+| Model | Control Board | Temp Range (°F) | Meat Probes | MPC | Light | Primer Motor | Smoker Temp | Recipe Mode |
+| ----- | ------------- | --------------: | ----------: | :-: | :---: | :----------: | :---------: | :---------: |
 """
 
 
@@ -49,18 +59,25 @@ def _format_model(grill: grills.Grill) -> str:
     return grill.name
 
 
+def _format_temp_range(grill: grills.Grill) -> str:
+    if grill.min_temp is None or grill.max_temp is None:
+        return "—"
+    return f"{grill.min_temp}–{grill.max_temp}"
+
+
 def main() -> None:
     """Write the document."""
     supported_grills = sorted(grills.get_grills(), key=lambda g: g.name.lower())
     lines = [HEADER.format(count=len(supported_grills))]
     for grill in supported_grills:
         has_primer = "turn-primer-motor-on" in grill.control_board.commands
+        has_smoker_temp = grill.control_board.emits("smokerActTemp")
         has_recipe = bool(grill.json.get("has_recipe_functionality"))
-        min_temp = grill.min_temp if grill.min_temp is not None else "?"
-        max_temp = grill.max_temp if grill.max_temp is not None else "?"
         lines.append(
-            f"| {_format_model(grill)} | {min_temp} | {max_temp} | {grill.meat_probes} "
-            f"| {_yesno(grill.has_lights)} | {_yesno(has_primer)} "
+            f"| {_format_model(grill)} | {grill.control_board.name} "
+            f"| {_format_temp_range(grill)} | {grill.meat_probes} "
+            f"| {_yesno(grill.has_mpc)} | {_yesno(grill.has_lights)} "
+            f"| {_yesno(has_primer)} | {_yesno(has_smoker_temp)} "
             f"| {_yesno(has_recipe)} |\n"
         )
 
