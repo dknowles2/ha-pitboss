@@ -20,3 +20,41 @@ categories:
 template: |
   ## What's Changed
   $CHANGES
+autolabeler:
+  - labels: ['breaking']
+    title:
+      - '/^[a-z]+(\([^)]+\))?!:/i'
+      - '/\bbreaking\b/i'
+    body:
+      - '/^BREAKING CHANGE:/m'
+  - labels: ['enhancement']
+    branch:
+      - '/^(feat|feature)\/.+/i'
+    title:
+      - '/^feat(\([^)]+\))?!?:/i'
+  - labels: ['bug']
+    branch:
+      - '/^(fix|bugfix|hotfix)\/.+/i'
+    title:
+      - '/^fix(\([^)]+\))?!?:/i'
+  - labels: ['dependencies']
+    branch:
+      - '/^(dependabot|bump)[\/_-].+/i'
+    title:
+      - '/^(deps|build\(deps\)):/i'
+      - '/^bump\b/i'
+    files:
+      - 'requirements.txt'
+  - labels: ['documentation']
+    branch:
+      - '/^docs?\/.+/i'
+    title:
+      - '/^docs(\([^)]+\))?:/i'
+    files:
+      - '*.md'
+      - 'docs/**'
+  - labels: ['github_actions']
+    files:
+      - '.github/workflows/**'
+      - '.github/release-drafter.yml'
+      - '.github/dependabot.yml'
