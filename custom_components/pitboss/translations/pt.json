@@ -65,6 +65,17 @@
       "wrong_password": "O grelhador rejeitou essa palavra-passe."
     }
   },
+  "entity": {
+    "select": {
+      "griddle_heat_level": {
+        "state": {
+          "low": "Baixo",
+          "medium": "Médio",
+          "high": "Alto"
+        }
+      }
+    }
+  },
   "selector": {
     "protocol": {
       "options": {
