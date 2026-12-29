@@ -105,7 +105,7 @@ async def async_setup_entry(
     # change to the pytboss definitions needs no change in this repo.
     if coordinator.api.spec.control_board.emits("smokerActTemp"):
         entities.append(SmokerTemperature(coordinator, entry.unique_id))
-    if coordinator.api.spec.json.get("has_recipe_functionality", False):
+    if coordinator.api.spec.has_recipe_functionality:
         for entity_description in RECIPE_ENTITY_DESCRIPTIONS:
             entities.append(
                 RecipeSensor(coordinator, entry.unique_id, entity_description)

@@ -123,10 +123,19 @@ class PitBossDataUpdateCoordinator(DataUpdateCoordinator[StateDict]):
         fahrenheit = self.api.spec.temp_increments or []
         if unit != UnitOfTemperature.CELSIUS:
             return [float(v) for v in fahrenheit]
-        raw = self.api.spec.json.get("celsius_temp_increment") or ""
-        if celsius := [int(v) for v in raw.split("/") if v.strip().isdigit()]:
+        if celsius := self.api.spec.celsius_temp_increments:
             return [float(v) for v in celsius]
         return [float(floor((v - 32) / 1.8)) for v in fahrenheit]
+
+    def smoke_mode_temps(self, unit: str) -> list[float]:
+        """Return the smoke-mode temperatures declared by the grill, in `unit`."""
+        if unit == UnitOfTemperature.CELSIUS:
+            if celsius := self.api.spec.smoke_mode_temps_celsius:
+                return [float(v) for v in celsius]
+            return [
+                float(floor((v - 32) / 1.8)) for v in self.api.spec.smoke_mode_temps
+            ]
+        return [float(v) for v in self.api.spec.smoke_mode_temps]
 
     @property
     def has_mpc(self) -> bool:

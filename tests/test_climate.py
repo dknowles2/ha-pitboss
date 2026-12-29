@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import timedelta
 from math import floor
 from typing import cast
@@ -441,6 +442,7 @@ async def test_bounds_come_from_the_boards_setpoints(
     assert state.attributes["min_temp"] == min(increments)
     assert state.attributes["max_temp"] == max(increments)
     assert state.attributes["allowed_setpoints"] == [float(v) for v in increments]
+    assert "smoke_mode_temps" not in state.attributes
 
 
 @pytest.mark.parametrize("model", ["PBV4PS2"])
@@ -460,3 +462,67 @@ async def test_celsius_setpoints_use_the_boards_own_conversion(
     state = hass.states.get(ENTITY_ID)
     assert state is not None
     assert state.attributes["allowed_setpoints"] == expected
+    assert "smoke_mode_temps" not in state.attributes
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+async def test_celsius_setpoints_prefer_typed_celsius_temp_increments(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    """When `spec.celsius_temp_increments` is populated, use it over F->C conversion."""
+    mock_pitboss.spec = replace(
+        mock_pitboss.spec,
+        celsius_temp_increments=[60, 70, 80],
+        json={},
+    )
+    entry = await mock_add_config_entry()
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator.async_set_updated_data({"isFahrenheit": False})
+    await hass.async_block_till_done()
+
+    state = hass.states.get(ENTITY_ID)
+    assert state is not None
+    assert state.attributes["allowed_setpoints"] == [60.0, 70.0, 80.0]
+
+
+@pytest.mark.parametrize("model", ["PBV4PS2"])
+async def test_smoke_mode_temps_exposed_in_grill_unit(
+    hass: HomeAssistant,
+    mock_add_config_entry: Callable[[], Awaitable[MockConfigEntry]],
+    mock_pitboss: Mock,
+) -> None:
+    """Smoke-mode temperatures appear in extra_state_attributes when declared."""
+    mock_pitboss.spec = replace(
+        mock_pitboss.spec,
+        smoke_mode_temps=[150, 160, 180],
+        smoke_mode_temps_celsius=[],
+    )
+    entry = await mock_add_config_entry()
+    coordinator: PitBossDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+
+    coordinator.async_set_updated_data({"isFahrenheit": True})
+    await hass.async_block_till_done()
+    state = hass.states.get(ENTITY_ID)
+    assert state is not None
+    assert state.attributes["smoke_mode_temps"] == [150.0, 160.0, 180.0]
+
+    # Without a Celsius list, falls back to floor((F - 32) / 1.8) = [65.0, 71.0, 82.0].
+    coordinator.async_set_updated_data({"isFahrenheit": False})
+    await hass.async_block_till_done()
+    state = hass.states.get(ENTITY_ID)
+    assert state is not None
+    assert state.attributes["smoke_mode_temps"] == [65.0, 71.0, 82.0]
+
+    # When an explicit Celsius list is declared with distinct values, use it directly.
+    mock_pitboss.spec = replace(
+        mock_pitboss.spec,
+        smoke_mode_temps=[150, 160, 180],
+        smoke_mode_temps_celsius=[60, 70, 80],
+    )
+    coordinator.async_set_updated_data({"isFahrenheit": False})
+    await hass.async_block_till_done()
+    state = hass.states.get(ENTITY_ID)
+    assert state is not None
+    assert state.attributes["smoke_mode_temps"] == [60.0, 70.0, 80.0]
