@@ -17,7 +17,7 @@ from homeassistant.helpers.restore_state import (
 from pytboss.api import GriddleSetTemp
 from pytboss.exceptions import Error as PytbossError
 
-from .const import DOMAIN, MCU_SETTLE_SECONDS
+from .const import DOMAIN, LOGGER, MCU_SETTLE_SECONDS
 from .coordinator import PitBossDataUpdateCoordinator
 from .entity import BaseEntity
 
@@ -64,6 +64,7 @@ class GrillTemperatureUnitSelect(BaseEntity, SelectEntity):
     """
 
     _attr_icon = "mdi:temperature-celsius"
+    _attr_translation_key = "grill_temperature_unit"
 
     def __init__(
         self,
@@ -72,7 +73,6 @@ class GrillTemperatureUnitSelect(BaseEntity, SelectEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"grill_temperature_unit_{entry_unique_id}"
-        self._attr_name = "Grill temperature unit"
         # Set this on the instance, not on the class. The base class declares
         # it as an instance variable, so mypy reports an error for a
         # class-level list. A class-level list would also be shared between
@@ -160,7 +160,6 @@ class GriddleHeatLevelSelect(BaseEntity, SelectEntity, RestoreEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"griddle_heat_level_{entry_unique_id}"
-        self._attr_name = "Griddle heat level"
         self._attr_options = list(GRIDDLE_LEVELS)
 
     @property
@@ -188,8 +187,16 @@ class GriddleHeatLevelSelect(BaseEntity, SelectEntity, RestoreEntity):
         try:
             await self.coordinator.api.set_griddle_temperature(level)
         except PytbossError as ex:
-            raise HomeAssistantError(f"Could not set griddle heat level: {ex}") from ex
+            LOGGER.error("Could not set griddle heat level: %s", ex)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="set_griddle_heat_level_failed",
+            ) from ex
         except TimeoutError as ex:
-            raise HomeAssistantError(f"Could not set griddle heat level: {ex}") from ex
+            LOGGER.error("Could not set griddle heat level: %s", ex)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="set_griddle_heat_level_failed",
+            ) from ex
         self._attr_current_option = option
         self.async_write_ha_state()

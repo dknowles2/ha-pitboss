@@ -17,7 +17,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, probe_label
+from .const import DOMAIN, mpc_port_label
 from .coordinator import PitBossDataUpdateCoordinator
 from .entity import BaseEntity
 
@@ -64,7 +64,7 @@ class RecipeSensorEntityDescription(SensorEntityDescription):
 RECIPE_ENTITY_DESCRIPTIONS = (
     RecipeSensorEntityDescription(
         key="recipeTime",
-        name="Recipe Time",
+        translation_key="recipe_time",
         icon="mdi:clock-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
@@ -74,7 +74,7 @@ RECIPE_ENTITY_DESCRIPTIONS = (
     ),
     RecipeSensorEntityDescription(
         key="recipeStep",
-        name="Recipe Step",
+        translation_key="recipe_step",
         icon="mdi:format-list-numbered",
         # This is a step number. Statistics of it have no use.
         state_class=None,
@@ -149,7 +149,16 @@ class ProbeSensor(BaseSensorEntity):
         super().__init__(coordinator, entry_unique_id, entity_description)
         self.probe_number = self.entity_description.probe_number
         self._attr_unique_id = f"probe{self.probe_number}_{entry_unique_id}"
-        self._attr_name = probe_label(coordinator.has_mpc, self.probe_number)
+        if coordinator.has_mpc:
+            self._attr_translation_key = "port_probe"
+            self._attr_translation_placeholders = {
+                "port": mpc_port_label(self.probe_number)
+            }
+        else:
+            self._attr_translation_key = "probe"
+            self._attr_translation_placeholders = {
+                "probe_number": str(self.probe_number)
+            }
 
     @property
     def entity_registry_enabled_default(self) -> bool:
@@ -190,6 +199,7 @@ class ChamberTemperature(BaseEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:thermometer"
     _attr_entity_registry_enabled_default = False
+    _attr_translation_key = "chamber_temperature"
 
     def __init__(
         self,
@@ -198,7 +208,6 @@ class ChamberTemperature(BaseEntity, SensorEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"chamber_temp_{entry_unique_id}"
-        self._attr_name = "Chamber temperature"
 
     @property
     def native_unit_of_measurement(self) -> str:
@@ -234,6 +243,7 @@ class SmokerTemperature(BaseEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:thermometer"
     _attr_entity_registry_enabled_default = False
+    _attr_translation_key = "smoker_temperature"
 
     def __init__(
         self,
@@ -242,7 +252,6 @@ class SmokerTemperature(BaseEntity, SensorEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"smoker_temp_{entry_unique_id}"
-        self._attr_name = "Smoker temperature"
 
     @property
     def native_unit_of_measurement(self) -> str:
@@ -287,6 +296,7 @@ class FirmwareSensor(BaseEntity, SensorEntity):
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:chip"
+    _attr_translation_key = "firmware_version"
 
     def __init__(
         self,
@@ -295,7 +305,6 @@ class FirmwareSensor(BaseEntity, SensorEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"firmware_{entry_unique_id}"
-        self._attr_name = "Firmware version"
 
     @property
     def available(self) -> bool:
@@ -323,7 +332,7 @@ SYS_INFO_DESCRIPTIONS = (
     SysInfoSensorEntityDescription(
         key="controller_uptime",
         info_key="uptime",
-        name="Controller uptime",
+        translation_key="controller_uptime",
         icon="mdi:timer-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.SECONDS,
@@ -332,7 +341,7 @@ SYS_INFO_DESCRIPTIONS = (
     SysInfoSensorEntityDescription(
         key="controller_free_memory",
         info_key="ram_free",
-        name="Controller free memory",
+        translation_key="controller_free_memory",
         icon="mdi:memory",
         native_unit_of_measurement=UnitOfInformation.BYTES,
         suggested_unit_of_measurement=UnitOfInformation.KILOBYTES,

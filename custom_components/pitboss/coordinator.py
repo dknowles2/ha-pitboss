@@ -532,11 +532,17 @@ class PitBossDataUpdateCoordinator(DataUpdateCoordinator[StateDict]):
             await self.api.start()
             self._api_started = True
         except GrillUnavailable as ex:
-            raise UpdateFailed("Grill unavailable") from ex
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="grill_unavailable",
+            ) from ex
         except NotConnectedError as ex:
             # The local HTTP transport raises this error when nothing answers.
             # Report a failed poll, not an unexpected error.
-            raise UpdateFailed("Grill not connected") from ex
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="grill_not_connected",
+            ) from ex
         except RPCError as ex:
             # There was an answer, but it was not correct. A device that is not
             # a grill can answer with data that is not JSON. A grill with HTTP
@@ -544,7 +550,11 @@ class PitBossDataUpdateCoordinator(DataUpdateCoordinator[StateDict]):
             # `Unauthorized` is an `RPCError`, so this handler catches the two
             # cases. Do not start a reauth flow, because this is not the grill
             # password. Treat it as a failed poll.
-            raise UpdateFailed(f"Grill refused the reconnect: {ex}") from ex
+            self.logger.debug("Grill refused the reconnect: %s", ex)
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="grill_reconnect_refused",
+            ) from ex
 
     async def _async_refresh_sys_info(self) -> None:
         """Refresh the system info of the control board.
@@ -603,15 +613,23 @@ class PitBossDataUpdateCoordinator(DataUpdateCoordinator[StateDict]):
         time ago, so an old uptime cannot be the cause, and a retry would not
         correct a wrong password.
         """
-        message = "The grill rejected the stored password"
         if self.data is None:
-            return ConfigEntryAuthFailed(message)
+            return ConfigEntryAuthFailed(
+                translation_domain=DOMAIN,
+                translation_key="password_rejected",
+            )
         now = monotonic()
         if self._rejected_since is None:
             self._rejected_since = now
         if now - self._rejected_since >= AUTH_FAILURE_GRACE:
-            return ConfigEntryAuthFailed(message)
-        return UpdateFailed(f"{message}; retrying before asking for a new one")
+            return ConfigEntryAuthFailed(
+                translation_domain=DOMAIN,
+                translation_key="password_rejected",
+            )
+        return UpdateFailed(
+            translation_domain=DOMAIN,
+            translation_key="password_rejected_retrying",
+        )
 
     async def _async_poll(self) -> StateDict:
         if not self._api_started:
@@ -622,7 +640,10 @@ class PitBossDataUpdateCoordinator(DataUpdateCoordinator[StateDict]):
             if not self._reconnect_on_poll:
                 # Bluetooth and the websocket transport connect again by
                 # themselves. Fail this poll immediately.
-                raise UpdateFailed("Grill not connected")
+                raise UpdateFailed(
+                    translation_domain=DOMAIN,
+                    translation_key="grill_not_connected",
+                )
             # The local HTTP transport connects again only when we send a
             # request, and only a poll does that. `connect()` checks that the
             # grill answers, so the transport is connected if it returns with
@@ -639,13 +660,19 @@ class PitBossDataUpdateCoordinator(DataUpdateCoordinator[StateDict]):
         try:
             await self.api.ping(timeout=10.0)
         except NotConnectedError as ex:
-            raise UpdateFailed("Grill not connected") from ex
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="grill_not_connected",
+            ) from ex
         except TimeoutError as ex:
             # `send_command` raises this error when there is no reply. This is
             # normal for a grill that is off while the socket is still open. If
             # we did not catch it, Home Assistant would report "Timeout
             # fetching pitboss data".
-            raise UpdateFailed("Grill did not answer") from ex
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="grill_did_not_answer",
+            ) from ex
 
         await self._async_refresh_sys_info()
         await self._async_refresh_firmware_version()
@@ -658,13 +685,23 @@ class PitBossDataUpdateCoordinator(DataUpdateCoordinator[StateDict]):
             await self._async_refresh_probe_targets(state)
             return state
         except NotConnectedError as ex:
-            raise UpdateFailed("Grill not connected") from ex
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="grill_not_connected",
+            ) from ex
         except TimeoutError as ex:
-            raise UpdateFailed("Grill did not answer") from ex
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="grill_did_not_answer",
+            ) from ex
         except Unauthorized as ex:
             # The grill rejected the password. On a grill where `PB.GetState`
             # needs the password, no poll can succeed with a wrong one. We must
             # ask the user for the password, but not after the first 401 error.
             raise self._password_rejected() from ex
         except RPCError as ex:
-            raise UpdateFailed(str(ex)) from ex
+            self.logger.debug("Grill poll failed: %s", ex)
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="poll_failed",
+            ) from ex

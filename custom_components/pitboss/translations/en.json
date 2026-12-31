@@ -66,14 +66,241 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "probe_error": {
+        "name": "Probe {probe_number} error"
+      },
+      "port_probe_error": {
+        "name": "{port} error"
+      },
+      "startup_error": {
+        "name": "Startup error"
+      },
+      "high_temperature_error": {
+        "name": "High temperature error"
+      },
+      "fan_error": {
+        "name": "Fan error"
+      },
+      "igniter_error": {
+        "name": "Igniter error"
+      },
+      "auger_error": {
+        "name": "Auger error"
+      },
+      "no_pellets": {
+        "name": "No pellets"
+      },
+      "auger": {
+        "name": "Auger"
+      },
+      "fan": {
+        "name": "Fan"
+      },
+      "igniter": {
+        "name": "Igniter"
+      },
+      "connectivity": {
+        "name": "Connectivity"
+      },
+      "meat_probe_control": {
+        "name": "Meat probe control"
+      },
+      "probe_target_reached": {
+        "name": "Probe {probe_number} target reached"
+      },
+      "port_probe_target_reached": {
+        "name": "{port} target reached"
+      }
+    },
+    "button": {
+      "restart_controller": {
+        "name": "Restart controller"
+      },
+      "request_fast_updates": {
+        "name": "Request fast updates"
+      }
+    },
+    "climate": {
+      "grill_temperature": {
+        "name": "Grill temperature"
+      }
+    },
+    "light": {
+      "light": {
+        "name": "Light"
+      }
+    },
+    "number": {
+      "chamber_setpoint": {
+        "name": "Chamber setpoint"
+      },
+      "probe_target": {
+        "name": "Probe {probe_number} target"
+      },
+      "port_probe_target": {
+        "name": "{port} target"
+      },
+      "fan_speed": {
+        "name": "Fan speed"
+      },
+      "high_temp_alert": {
+        "name": "High temperature alert"
+      },
+      "low_temp_alert": {
+        "name": "Low temperature alert"
+      }
+    },
     "select": {
+      "grill_temperature_unit": {
+        "name": "Grill temperature unit"
+      },
       "griddle_heat_level": {
+        "name": "Griddle heat level",
         "state": {
           "low": "Low",
           "medium": "Medium",
           "high": "High"
         }
       }
+    },
+    "sensor": {
+      "probe": {
+        "name": "Probe {probe_number}"
+      },
+      "port_probe": {
+        "name": "{port}"
+      },
+      "chamber_temperature": {
+        "name": "Chamber temperature"
+      },
+      "smoker_temperature": {
+        "name": "Smoker temperature"
+      },
+      "recipe_time": {
+        "name": "Recipe Time"
+      },
+      "recipe_step": {
+        "name": "Recipe Step"
+      },
+      "firmware_version": {
+        "name": "Firmware version"
+      },
+      "controller_uptime": {
+        "name": "Controller uptime"
+      },
+      "controller_free_memory": {
+        "name": "Controller free memory"
+      }
+    },
+    "switch": {
+      "module_power": {
+        "name": "Module power"
+      },
+      "prime": {
+        "name": "Prime"
+      }
+    }
+  },
+  "exceptions": {
+    "no_bluetooth_adapter": {
+      "message": "No connectable Bluetooth adapter available"
+    },
+    "invalid_socket_host": {
+      "message": "Invalid socket host: {host}"
+    },
+    "unknown_protocol": {
+      "message": "Unknown protocol: {protocol}"
+    },
+    "unknown_grill_model": {
+      "message": "Unknown grill model: {model}"
+    },
+    "grill_unavailable": {
+      "message": "Grill unavailable"
+    },
+    "grill_not_connected": {
+      "message": "Grill not connected"
+    },
+    "grill_reconnect_refused": {
+      "message": "Grill refused the reconnect"
+    },
+    "grill_did_not_answer": {
+      "message": "Grill did not answer"
+    },
+    "password_rejected": {
+      "message": "The grill rejected the stored password"
+    },
+    "password_rejected_retrying": {
+      "message": "The grill rejected the stored password; retrying before asking for a new one"
+    },
+    "poll_failed": {
+      "message": "Could not communicate with the grill"
+    },
+    "unknown_device": {
+      "message": "Unknown device: {device_id}"
+    },
+    "grill_not_loaded": {
+      "message": "The grill is not loaded yet; it may be off or still connecting."
+    },
+    "not_a_pitboss_grill": {
+      "message": "Device {device_id} is not a PitBoss grill"
+    },
+    "grill_not_connected_turn_on": {
+      "message": "The grill is not connected; turn it on and try again."
+    },
+    "grill_not_connected_action": {
+      "message": "The grill is not connected."
+    },
+    "password_rejected_reauth": {
+      "message": "The grill rejected the password Home Assistant holds. Enter the current one and try again."
+    },
+    "set_grill_password_failed": {
+      "message": "Could not set the grill password."
+    },
+    "remote_start_disabled": {
+      "message": "Remote start is disabled. Enable it in the integration options first, and only if you accept lighting the grill without standing next to it."
+    },
+    "grill_already_on": {
+      "message": "The grill is already on."
+    },
+    "start_blocked_no_pellets": {
+      "message": "Refusing to start: the hopper reports no pellets."
+    },
+    "start_blocked_high_temp": {
+      "message": "Refusing to start: the grill reports a high temperature error."
+    },
+    "start_blocked_ignition": {
+      "message": "Refusing to start: the grill reports an ignition (ErL) error."
+    },
+    "start_blocked_fan": {
+      "message": "Refusing to start: the grill reports a fan error."
+    },
+    "start_blocked_auger": {
+      "message": "Refusing to start: the grill reports an auger error."
+    },
+    "start_blocked_igniter": {
+      "message": "Refusing to start: the grill reports an igniter error."
+    },
+    "start_grill_failed": {
+      "message": "Could not start the grill."
+    },
+    "clear_notification_unsupported": {
+      "message": "This grill does not support clearing notifications."
+    },
+    "clear_notification_failed": {
+      "message": "Could not clear notification."
+    },
+    "set_fan_speed_failed": {
+      "message": "Could not set fan speed."
+    },
+    "set_high_temp_alert_failed": {
+      "message": "Could not set high temperature alert."
+    },
+    "set_low_temp_alert_failed": {
+      "message": "Could not set low temperature alert."
+    },
+    "set_griddle_heat_level_failed": {
+      "message": "Could not set griddle heat level."
     }
   },
   "selector": {

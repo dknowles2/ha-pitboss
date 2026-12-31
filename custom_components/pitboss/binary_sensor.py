@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, probe_label
+from .const import DOMAIN, mpc_port_label
 from .coordinator import PitBossDataUpdateCoordinator
 from .entity import BaseEntity
 
@@ -58,51 +58,51 @@ ENTITY_DESCRIPTIONS = (
     ),
     PBBinarySensorEntityDescription(
         key="erL",
-        name="Startup error",
+        translation_key="startup_error",
         icon="mdi:fire-off",
     ),
     PBBinarySensorEntityDescription(
         key="highTempErr",
-        name="High temperature error",
+        translation_key="high_temperature_error",
         icon="mdi:thermometer-alert",
     ),
     PBBinarySensorEntityDescription(
         key="fanErr",
-        name="Fan error",
+        translation_key="fan_error",
         icon="mdi:fan-alert",
     ),
     PBBinarySensorEntityDescription(
         key="hotErr",
-        name="Igniter error",
+        translation_key="igniter_error",
         icon="mdi:fire-alert",
     ),
     PBBinarySensorEntityDescription(
         key="motorErr",
-        name="Auger error",
+        translation_key="auger_error",
         icon="mdi:cog-stop",
     ),
     PBBinarySensorEntityDescription(
         key="noPellets",
-        name="No pellets",
+        translation_key="no_pellets",
         icon="mdi:fire-off",
     ),
     PBBinarySensorEntityDescription(
         key="motorState",
-        name="Auger",
+        translation_key="auger",
         device_class=BinarySensorDeviceClass.RUNNING,
         entity_category=None,
         icon="mdi:filter-cog",
     ),
     PBBinarySensorEntityDescription(
         key="fanState",
-        name="Fan",
+        translation_key="fan",
         device_class=BinarySensorDeviceClass.RUNNING,
         entity_category=None,
         icon="mdi:fan",
     ),
     PBBinarySensorEntityDescription(
         key="hotState",
-        name="Igniter",
+        translation_key="igniter",
         device_class=BinarySensorDeviceClass.RUNNING,
         entity_category=None,
         icon="mdi:fire",
@@ -168,7 +168,16 @@ class BinarySensor(BaseEntity, BinarySensorEntity):
         # MPC port shows "P2 error" and not "Probe 2 error".
         probe_number = PROBE_ERROR_KEYS.get(entity_description.key)
         if probe_number is not None:
-            self._attr_name = f"{probe_label(coordinator.has_mpc, probe_number)} error"
+            if coordinator.has_mpc:
+                self._attr_translation_key = "port_probe_error"
+                self._attr_translation_placeholders = {
+                    "port": mpc_port_label(probe_number)
+                }
+            else:
+                self._attr_translation_key = "probe_error"
+                self._attr_translation_placeholders = {
+                    "probe_number": str(probe_number)
+                }
 
     @property
     def is_on(self) -> bool | None:
@@ -192,6 +201,7 @@ class ConnectivitySensor(BaseEntity, BinarySensorEntity):
 
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "connectivity"
 
     def __init__(
         self,
@@ -200,7 +210,6 @@ class ConnectivitySensor(BaseEntity, BinarySensorEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"connectivity_{entry_unique_id}"
-        self._attr_name = "Connectivity"
 
     @property
     def available(self) -> bool:
@@ -229,6 +238,7 @@ class MeatProbeControlSensor(BaseEntity, BinarySensorEntity):
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:thermometer-check"
+    _attr_translation_key = "meat_probe_control"
 
     def __init__(
         self,
@@ -237,7 +247,6 @@ class MeatProbeControlSensor(BaseEntity, BinarySensorEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"has_mpc_{entry_unique_id}"
-        self._attr_name = "Meat probe control"
 
     @property
     def available(self) -> bool:
@@ -272,8 +281,12 @@ class ProbeTargetReachedSensor(BaseEntity, BinarySensorEntity):
         super().__init__(coordinator, entry_unique_id)
         self.probe_number = probe_number
         self._attr_unique_id = f"probe{probe_number}_target_reached_{entry_unique_id}"
-        label = probe_label(coordinator.has_mpc, probe_number)
-        self._attr_name = f"{label} target reached"
+        if coordinator.has_mpc:
+            self._attr_translation_key = "port_probe_target_reached"
+            self._attr_translation_placeholders = {"port": mpc_port_label(probe_number)}
+        else:
+            self._attr_translation_key = "probe_target_reached"
+            self._attr_translation_placeholders = {"probe_number": str(probe_number)}
 
     @property
     def is_on(self) -> bool:

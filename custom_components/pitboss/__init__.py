@@ -62,7 +62,10 @@ def _connect_ble(
     hass: HomeAssistant, entry: ConfigEntry, device_id: str
 ) -> ble.BleConnection:
     if not bluetooth.async_scanner_count(hass, connectable=True):
-        raise ConfigEntryNotReady("No connectable Bluetooth adapter available")
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="no_bluetooth_adapter",
+        )
 
     conn = ble.BleConnection(None, loop=hass.loop)  # type: ignore
 
@@ -126,15 +129,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_HOST], session=async_get_clientsession(hass), loop=hass.loop
         )
     elif protocol == PROTOCOL_SOCKET:
+        raw_host = entry.data[CONF_HOST]
         try:
-            host, port = parse_socket_host(entry.data[CONF_HOST])
+            host, port = parse_socket_host(raw_host)
         except ValueError as ex:
-            raise ConfigEntryError(f"Invalid socket host: {ex}") from ex
+            LOGGER.error("Invalid socket host %r: %s", raw_host, ex)
+            raise ConfigEntryError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_socket_host",
+                translation_placeholders={"host": str(raw_host)},
+            ) from ex
         conn = pb_socket.SocketConnection(host, port, loop=hass.loop)
     elif protocol == PROTOCOL_BLE:
         conn = _connect_ble(hass, entry, device_id)
     else:
-        raise ValueError(f"Unknown protocol: {protocol}")
+        raise ConfigEntryError(
+            translation_domain=DOMAIN,
+            translation_key="unknown_protocol",
+            translation_placeholders={"protocol": str(protocol)},
+        )
 
     # The prefix in the device ID gives the name of the control board. Some
     # models were sold with two generations of board, and the two boards use
@@ -162,7 +175,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             # Do not raise ConfigEntryNotReady here. A retry cannot help,
             # because pytboss does not know this model. The user must
             # reconfigure the entry.
-            raise ConfigEntryError(f"Unknown grill model: {model}") from ex
+            raise ConfigEntryError(
+                translation_domain=DOMAIN,
+                translation_key="unknown_grill_model",
+                translation_placeholders={"model": model},
+            ) from ex
 
     # This constructor only sets attributes. `start()` finds the grill
     # specification. We set `spec` here so that the platforms can create

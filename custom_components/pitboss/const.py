@@ -123,23 +123,13 @@ GRILL_FAHRENHEIT_STEP = 5
 GRILL_CELSIUS_STEP = 1
 
 
-def probe_label(has_mpc: bool, probe_number: int) -> str:
-    """Return the label that the vendor's app shows for a probe port.
+def mpc_port_label(probe_number: int) -> str:
+    """Return the hardware port label for a probe on a grill with an MPC port.
 
     This logic comes from `getProbeLabel` in the Pit Boss Android app (2.10.3).
-    On a grill with a control port, probe 1 is that port. The other probes keep
-    their protocol number.
-
-    The app's `isMpcProbe(n, settings)` is `settings.hasMpc === true && n ===
-    1`, so only probe 1 is the control probe. Its label is
-    `mpcType.toUpperCase()`, and the default is `MPC`. The label of each other
-    probe is `"P" + n`, so the numbers do not change.
-
-    Grills without a control port use the labels "Probe 1", "Probe 2" and so
-    on.
+    On a grill with a control port, probe 1 is that port (`MPC`). Each other
+    probe keeps its protocol number (`P2`, `P3`, `P4`).
     """
-    if not has_mpc:
-        return f"Probe {probe_number}"
     return "MPC" if probe_number == 1 else f"P{probe_number}"
 
 

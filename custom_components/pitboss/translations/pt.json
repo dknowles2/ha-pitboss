@@ -66,14 +66,241 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "probe_error": {
+        "name": "Erro na sonda {probe_number}"
+      },
+      "port_probe_error": {
+        "name": "Erro em {port}"
+      },
+      "startup_error": {
+        "name": "Erro de arranque"
+      },
+      "high_temperature_error": {
+        "name": "Erro de temperatura alta"
+      },
+      "fan_error": {
+        "name": "Erro da ventoinha"
+      },
+      "igniter_error": {
+        "name": "Erro do acendedor"
+      },
+      "auger_error": {
+        "name": "Erro do sem-fim"
+      },
+      "no_pellets": {
+        "name": "Sem pellets"
+      },
+      "auger": {
+        "name": "Sem-fim"
+      },
+      "fan": {
+        "name": "Ventoinha"
+      },
+      "igniter": {
+        "name": "Acendedor"
+      },
+      "connectivity": {
+        "name": "Conetividade"
+      },
+      "meat_probe_control": {
+        "name": "Controlo por sonda de carne"
+      },
+      "probe_target_reached": {
+        "name": "Alvo da sonda {probe_number} atingido"
+      },
+      "port_probe_target_reached": {
+        "name": "Alvo de {port} atingido"
+      }
+    },
+    "button": {
+      "restart_controller": {
+        "name": "Reiniciar controlador"
+      },
+      "request_fast_updates": {
+        "name": "Pedir atualizações rápidas"
+      }
+    },
+    "climate": {
+      "grill_temperature": {
+        "name": "Temperatura do grelhador"
+      }
+    },
+    "light": {
+      "light": {
+        "name": "Luz"
+      }
+    },
+    "number": {
+      "chamber_setpoint": {
+        "name": "Temperatura alvo da câmara"
+      },
+      "probe_target": {
+        "name": "Alvo da sonda {probe_number}"
+      },
+      "port_probe_target": {
+        "name": "Alvo de {port}"
+      },
+      "fan_speed": {
+        "name": "Velocidade da ventoinha"
+      },
+      "high_temp_alert": {
+        "name": "Alerta de temperatura alta"
+      },
+      "low_temp_alert": {
+        "name": "Alerta de temperatura baixa"
+      }
+    },
     "select": {
+      "grill_temperature_unit": {
+        "name": "Unidade de temperatura do grelhador"
+      },
       "griddle_heat_level": {
+        "name": "Nível de calor da chapa",
         "state": {
           "low": "Baixo",
           "medium": "Médio",
           "high": "Alto"
         }
       }
+    },
+    "sensor": {
+      "probe": {
+        "name": "Sonda {probe_number}"
+      },
+      "port_probe": {
+        "name": "{port}"
+      },
+      "chamber_temperature": {
+        "name": "Temperatura da câmara"
+      },
+      "smoker_temperature": {
+        "name": "Temperatura do fumador"
+      },
+      "recipe_time": {
+        "name": "Tempo da receita"
+      },
+      "recipe_step": {
+        "name": "Passo da receita"
+      },
+      "firmware_version": {
+        "name": "Versão do firmware"
+      },
+      "controller_uptime": {
+        "name": "Tempo de atividade do controlador"
+      },
+      "controller_free_memory": {
+        "name": "Memória livre do controlador"
+      }
+    },
+    "switch": {
+      "module_power": {
+        "name": "Alimentação do módulo"
+      },
+      "prime": {
+        "name": "Alimentar pellets"
+      }
+    }
+  },
+  "exceptions": {
+    "no_bluetooth_adapter": {
+      "message": "Nenhum adaptador Bluetooth conectável disponível"
+    },
+    "invalid_socket_host": {
+      "message": "Anfitrião de socket inválido: {host}"
+    },
+    "unknown_protocol": {
+      "message": "Protocolo desconhecido: {protocol}"
+    },
+    "unknown_grill_model": {
+      "message": "Modelo de grelhador desconhecido: {model}"
+    },
+    "grill_unavailable": {
+      "message": "Grelhador indisponível"
+    },
+    "grill_not_connected": {
+      "message": "Grelhador não ligado"
+    },
+    "grill_reconnect_refused": {
+      "message": "O grelhador recusou a nova ligação"
+    },
+    "grill_did_not_answer": {
+      "message": "O grelhador não respondeu"
+    },
+    "password_rejected": {
+      "message": "O grelhador rejeitou a palavra-passe guardada"
+    },
+    "password_rejected_retrying": {
+      "message": "O grelhador rejeitou a palavra-passe guardada; a tentar novamente antes de pedir uma nova"
+    },
+    "poll_failed": {
+      "message": "Não foi possível comunicar com o grelhador"
+    },
+    "unknown_device": {
+      "message": "Dispositivo desconhecido: {device_id}"
+    },
+    "grill_not_loaded": {
+      "message": "O grelhador ainda não está carregado; pode estar desligado ou ainda a ligar."
+    },
+    "not_a_pitboss_grill": {
+      "message": "O dispositivo {device_id} não é um grelhador PitBoss"
+    },
+    "grill_not_connected_turn_on": {
+      "message": "O grelhador não está ligado; ligue-o e tente novamente."
+    },
+    "grill_not_connected_action": {
+      "message": "O grelhador não está ligado."
+    },
+    "password_rejected_reauth": {
+      "message": "O grelhador rejeitou a palavra-passe guardada no Home Assistant. Introduza a atual e tente novamente."
+    },
+    "set_grill_password_failed": {
+      "message": "Não foi possível definir a palavra-passe do grelhador."
+    },
+    "remote_start_disabled": {
+      "message": "O arranque à distância está desativado. Ative-o primeiro nas opções da integração e apenas se aceitar acender o grelhador sem estar junto dele."
+    },
+    "grill_already_on": {
+      "message": "O grelhador já está ligado."
+    },
+    "start_blocked_no_pellets": {
+      "message": "Arranque recusado: o depósito indica que não há pellets."
+    },
+    "start_blocked_high_temp": {
+      "message": "Arranque recusado: o grelhador indica um erro de temperatura alta."
+    },
+    "start_blocked_ignition": {
+      "message": "Arranque recusado: o grelhador indica um erro de ignição (ErL)."
+    },
+    "start_blocked_fan": {
+      "message": "Arranque recusado: o grelhador indica um erro da ventoinha."
+    },
+    "start_blocked_auger": {
+      "message": "Arranque recusado: o grelhador indica um erro do sem-fim."
+    },
+    "start_blocked_igniter": {
+      "message": "Arranque recusado: o grelhador indica um erro do acendedor."
+    },
+    "start_grill_failed": {
+      "message": "Não foi possível acender o grelhador."
+    },
+    "clear_notification_unsupported": {
+      "message": "Este grelhador não suporta a limpeza de notificações."
+    },
+    "clear_notification_failed": {
+      "message": "Não foi possível limpar a notificação."
+    },
+    "set_fan_speed_failed": {
+      "message": "Não foi possível definir a velocidade da ventoinha."
+    },
+    "set_high_temp_alert_failed": {
+      "message": "Não foi possível definir o alerta de temperatura alta."
+    },
+    "set_low_temp_alert_failed": {
+      "message": "Não foi possível definir o alerta de temperatura baixa."
+    },
+    "set_griddle_heat_level_failed": {
+      "message": "Não foi possível definir o nível de calor da chapa."
     }
   },
   "selector": {

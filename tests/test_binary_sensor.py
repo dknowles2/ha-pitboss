@@ -10,7 +10,6 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.pitboss.binary_sensor import (
     ENTITY_DESCRIPTIONS,
-    PROBE_ERROR_KEYS,
     BinarySensor,
 )
 from custom_components.pitboss.const import DOMAIN
@@ -21,9 +20,22 @@ def _entity_id(name: str) -> str:
     return f"binary_sensor.mygrill_{name.lower().replace(' ', '_')}"
 
 
-# These names are literals. If we used `probe_label` here, a wrong label would
-# not fail the test.
-PROBE_ERROR_NAMES = {"err1": "MPC error", "err2": "P2 error", "err3": "P3 error"}
+# These names are literals. If we derived them from the translation files here,
+# a wrong translation would not fail the test.
+ENTITY_NAMES = {
+    "err1": "MPC error",
+    "err2": "P2 error",
+    "err3": "P3 error",
+    "erL": "Startup error",
+    "highTempErr": "High temperature error",
+    "fanErr": "Fan error",
+    "hotErr": "Igniter error",
+    "motorErr": "Auger error",
+    "noPellets": "No pellets",
+    "motorState": "Auger",
+    "fanState": "Fan",
+    "hotState": "Igniter",
+}
 
 
 @pytest.mark.parametrize("model", ["PBV4PS2"])
@@ -33,14 +45,7 @@ async def test_creates_all_entities(
 ) -> None:
     await mock_add_config_entry()
     for description in ENTITY_DESCRIPTIONS:
-        # The probe error sensors have no name in their description. The entity
-        # sets `_attr_name` from the port label.
-        if description.key in PROBE_ERROR_KEYS:
-            name = PROBE_ERROR_NAMES[description.key]
-        else:
-            assert isinstance(description.name, str)
-            name = description.name
-        entity_id = _entity_id(name)
+        entity_id = _entity_id(ENTITY_NAMES[description.key])
         assert hass.states.get(entity_id) is not None, entity_id
 
 
