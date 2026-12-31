@@ -240,67 +240,67 @@
       "message": "Unknown device: {device_id}"
     },
     "grill_not_loaded": {
-      "message": "The grill is not loaded yet; it may be off or still connecting."
+      "message": "The grill is not loaded yet; it may be off or still connecting"
     },
     "not_a_pitboss_grill": {
       "message": "Device {device_id} is not a PitBoss grill"
     },
     "grill_not_connected_turn_on": {
-      "message": "The grill is not connected; turn it on and try again."
+      "message": "The grill is not connected; turn it on and try again"
     },
     "grill_not_connected_action": {
-      "message": "The grill is not connected."
+      "message": "The grill is not connected"
     },
     "password_rejected_reauth": {
       "message": "The grill rejected the password Home Assistant holds. Enter the current one and try again."
     },
     "set_grill_password_failed": {
-      "message": "Could not set the grill password."
+      "message": "Could not set the grill password"
     },
     "remote_start_disabled": {
       "message": "Remote start is disabled. Enable it in the integration options first, and only if you accept lighting the grill without standing next to it."
     },
     "grill_already_on": {
-      "message": "The grill is already on."
+      "message": "The grill is already on"
     },
     "start_blocked_no_pellets": {
-      "message": "Refusing to start: the hopper reports no pellets."
+      "message": "Refusing to start: the hopper reports no pellets"
     },
     "start_blocked_high_temp": {
-      "message": "Refusing to start: the grill reports a high temperature error."
+      "message": "Refusing to start: the grill reports a high temperature error"
     },
     "start_blocked_ignition": {
-      "message": "Refusing to start: the grill reports an ignition (ErL) error."
+      "message": "Refusing to start: the grill reports an ignition (ErL) error"
     },
     "start_blocked_fan": {
-      "message": "Refusing to start: the grill reports a fan error."
+      "message": "Refusing to start: the grill reports a fan error"
     },
     "start_blocked_auger": {
-      "message": "Refusing to start: the grill reports an auger error."
+      "message": "Refusing to start: the grill reports an auger error"
     },
     "start_blocked_igniter": {
-      "message": "Refusing to start: the grill reports an igniter error."
+      "message": "Refusing to start: the grill reports an igniter error"
     },
     "start_grill_failed": {
-      "message": "Could not start the grill."
+      "message": "Could not start the grill"
     },
     "clear_notification_unsupported": {
-      "message": "This grill does not support clearing notifications."
+      "message": "This grill does not support clearing notifications"
     },
     "clear_notification_failed": {
-      "message": "Could not clear notification."
+      "message": "Could not clear notification"
     },
     "set_fan_speed_failed": {
-      "message": "Could not set fan speed."
+      "message": "Could not set fan speed"
     },
     "set_high_temp_alert_failed": {
-      "message": "Could not set high temperature alert."
+      "message": "Could not set high temperature alert"
     },
     "set_low_temp_alert_failed": {
-      "message": "Could not set low temperature alert."
+      "message": "Could not set low temperature alert"
     },
     "set_griddle_heat_level_failed": {
-      "message": "Could not set griddle heat level."
+      "message": "Could not set griddle heat level"
     }
   },
   "selector": {

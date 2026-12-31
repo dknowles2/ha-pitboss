@@ -178,7 +178,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             raise ConfigEntryError(
                 translation_domain=DOMAIN,
                 translation_key="unknown_grill_model",
-                translation_placeholders={"model": model},
+                translation_placeholders={"model": str(model)},
             ) from ex
 
     # This constructor only sets attributes. `start()` finds the grill
