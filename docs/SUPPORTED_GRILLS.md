@@ -33,7 +33,7 @@ Don't see your model? Model definitions live in
 | [LGV4BL](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/LGV4BL.png) | LBL | 130–420 | 2 | — | — | ✅ | — | — |
 | [PB0500SP](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/500sp-109.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
 | [PB0820SP/SPW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB820sp.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
-| [PB0820SPW](hthttps://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB820SPW.png) | PBC2 | 180–500 | 2 | — | — | ✅ | ✅ | — |
+| [PB0820SPW](https://dansons-mobile.s3.dualstack.us-east-1.amazonaws.com/grill-images/PB820SPW.png) | PBC2 | 180–500 | 2 | — | — | ✅ | ✅ | — |
 | [PB1000D3](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/ghost%20grill.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
 | [PB1000NC1](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000NC1.png) | PBC | 180–500 | 2 | — | — | ✅ | ✅ | — |
 | [PB1000NXW](https://dansons-mobile.s3.us-east-1.amazonaws.com/grill-images/PB1000NX.png) | PBM | 180–500 | 2 | — | — | — | — | — |

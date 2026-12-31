@@ -12,9 +12,12 @@ The "Update grill docs" workflow in GitHub Actions also runs it when the
 version of `pytboss` changes, for example in a Dependabot PR.
 """
 
+import re
 from pathlib import Path
 
 from pytboss import grills
+
+_SCHEME_RE = re.compile(r"^(?:ht)?(https?://)", re.IGNORECASE)
 
 REPO_ROOT = Path(__file__).parent.parent
 OUTPUT = REPO_ROOT / "docs" / "SUPPORTED_GRILLS.md"
@@ -50,11 +53,23 @@ def _yesno(value: bool) -> str:
     return "✅" if value else "—"
 
 
-def _format_model(grill: grills.Grill) -> str:
-    image_url = grill.json.get("image_url")
-    if isinstance(image_url, str) and "://" in image_url:
-        scheme, rest = image_url.split("://", 1)
-        image_url = f"{scheme.lower()}://{rest}"
+def normalize_image_url(url: str | None) -> str | None:
+    """Normalize a vendor image URL, or return None if it is not HTTP(S).
+
+    Fix known vendor typos in `grills.json`, such as uppercase schemes
+    (`Https://`) and duplicated `ht` prefixes (`hthttps://`).
+    """
+    if not isinstance(url, str) or not url:
+        return None
+    cleaned = _SCHEME_RE.sub(lambda m: m.group(1).lower(), url.strip())
+    if not cleaned.startswith(("http://", "https://")):
+        return None
+    return cleaned
+
+
+def format_model(grill: grills.Grill) -> str:
+    """Format the model column as a photo link when the URL is valid."""
+    if image_url := normalize_image_url(grill.json.get("image_url")):
         return f"[{grill.name}]({image_url})"
     return grill.name
 
@@ -74,7 +89,7 @@ def main() -> None:
         has_smoker_temp = grill.control_board.emits("smokerActTemp")
         has_recipe = bool(grill.json.get("has_recipe_functionality"))
         lines.append(
-            f"| {_format_model(grill)} | {grill.control_board.name} "
+            f"| {format_model(grill)} | {grill.control_board.name} "
             f"| {_format_temp_range(grill)} | {grill.meat_probes} "
             f"| {_yesno(grill.has_mpc)} | {_yesno(grill.has_lights)} "
             f"| {_yesno(has_primer)} | {_yesno(has_smoker_temp)} "
