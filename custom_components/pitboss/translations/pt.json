@@ -204,7 +204,7 @@
   },
   "exceptions": {
     "no_bluetooth_adapter": {
-      "message": "Nenhum adaptador Bluetooth conectável disponível"
+      "message": "Nenhum adaptador Bluetooth conetável disponível"
     },
     "invalid_socket_host": {
       "message": "Anfitrião de socket inválido: {host}"
@@ -219,7 +219,7 @@
       "message": "Grelhador indisponível"
     },
     "grill_not_connected": {
-      "message": "Grelhador não ligado"
+      "message": "Sem ligação ao grelhador"
     },
     "grill_reconnect_refused": {
       "message": "O grelhador recusou a nova ligação"
@@ -240,67 +240,67 @@
       "message": "Dispositivo desconhecido: {device_id}"
     },
     "grill_not_loaded": {
-      "message": "O grelhador ainda não está carregado; pode estar desligado ou ainda a ligar."
+      "message": "O grelhador ainda não está carregado; pode estar desligado ou ainda a estabelecer ligação"
     },
     "not_a_pitboss_grill": {
       "message": "O dispositivo {device_id} não é um grelhador PitBoss"
     },
     "grill_not_connected_turn_on": {
-      "message": "O grelhador não está ligado; ligue-o e tente novamente."
+      "message": "Sem ligação ao grelhador; ligue-o e tente novamente"
     },
     "grill_not_connected_action": {
-      "message": "O grelhador não está ligado."
+      "message": "Sem ligação ao grelhador"
     },
     "password_rejected_reauth": {
       "message": "O grelhador rejeitou a palavra-passe guardada no Home Assistant. Introduza a atual e tente novamente."
     },
     "set_grill_password_failed": {
-      "message": "Não foi possível definir a palavra-passe do grelhador."
+      "message": "Não foi possível definir a palavra-passe do grelhador"
     },
     "remote_start_disabled": {
       "message": "O arranque à distância está desativado. Ative-o primeiro nas opções da integração e apenas se aceitar acender o grelhador sem estar junto dele."
     },
     "grill_already_on": {
-      "message": "O grelhador já está ligado."
+      "message": "O grelhador já está ligado"
     },
     "start_blocked_no_pellets": {
-      "message": "Arranque recusado: o depósito indica que não há pellets."
+      "message": "Arranque recusado: o depósito indica que não há pellets"
     },
     "start_blocked_high_temp": {
-      "message": "Arranque recusado: o grelhador indica um erro de temperatura alta."
+      "message": "Arranque recusado: o grelhador indica um erro de temperatura alta"
     },
     "start_blocked_ignition": {
-      "message": "Arranque recusado: o grelhador indica um erro de ignição (ErL)."
+      "message": "Arranque recusado: o grelhador indica um erro de ignição (ErL)"
     },
     "start_blocked_fan": {
-      "message": "Arranque recusado: o grelhador indica um erro da ventoinha."
+      "message": "Arranque recusado: o grelhador indica um erro da ventoinha"
     },
     "start_blocked_auger": {
-      "message": "Arranque recusado: o grelhador indica um erro do sem-fim."
+      "message": "Arranque recusado: o grelhador indica um erro do sem-fim"
     },
     "start_blocked_igniter": {
-      "message": "Arranque recusado: o grelhador indica um erro do acendedor."
+      "message": "Arranque recusado: o grelhador indica um erro do acendedor"
     },
     "start_grill_failed": {
-      "message": "Não foi possível acender o grelhador."
+      "message": "Não foi possível acender o grelhador"
     },
     "clear_notification_unsupported": {
-      "message": "Este grelhador não suporta a limpeza de notificações."
+      "message": "Este grelhador não suporta a limpeza de notificações"
     },
     "clear_notification_failed": {
-      "message": "Não foi possível limpar a notificação."
+      "message": "Não foi possível limpar a notificação"
     },
     "set_fan_speed_failed": {
-      "message": "Não foi possível definir a velocidade da ventoinha."
+      "message": "Não foi possível definir a velocidade da ventoinha"
     },
     "set_high_temp_alert_failed": {
-      "message": "Não foi possível definir o alerta de temperatura alta."
+      "message": "Não foi possível definir o alerta de temperatura alta"
     },
     "set_low_temp_alert_failed": {
-      "message": "Não foi possível definir o alerta de temperatura baixa."
+      "message": "Não foi possível definir o alerta de temperatura baixa"
     },
     "set_griddle_heat_level_failed": {
-      "message": "Não foi possível definir o nível de calor da chapa."
+      "message": "Não foi possível definir o nível de calor da chapa"
     }
   },
   "selector": {
