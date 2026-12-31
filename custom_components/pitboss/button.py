@@ -38,6 +38,7 @@ class RestartControllerButton(BaseEntity, ButtonEntity):
 
     _attr_device_class = ButtonDeviceClass.RESTART
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "restart_controller"
 
     def __init__(
         self,
@@ -46,7 +47,6 @@ class RestartControllerButton(BaseEntity, ButtonEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"restart_{entry_unique_id}"
-        self._attr_name = "Restart controller"
 
     async def async_press(self) -> None:
         """Restart the module."""
@@ -64,6 +64,7 @@ class FastUpdatesButton(BaseEntity, ButtonEntity):
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:speedometer"
+    _attr_translation_key = "request_fast_updates"
 
     def __init__(
         self,
@@ -72,7 +73,6 @@ class FastUpdatesButton(BaseEntity, ButtonEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"fast_updates_{entry_unique_id}"
-        self._attr_name = "Request fast updates"
 
     async def async_press(self) -> None:
         """Ask the grill to send status more frequently."""

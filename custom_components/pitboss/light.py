@@ -30,13 +30,13 @@ class GrillLight(BaseEntity, LightEntity):
 
     _attr_supported_color_modes = {ColorMode.ONOFF}  # noqa: RUF012
     _attr_color_mode = ColorMode.ONOFF
+    _attr_translation_key = "light"
 
     def __init__(
         self, coordinator: PitBossDataUpdateCoordinator, entity_unique_id: str
     ) -> None:
         super().__init__(coordinator, entity_unique_id)
         self._attr_unique_id = f"light_{entity_unique_id}"
-        self._attr_name = "Light"
 
     @property
     def available(self) -> bool:

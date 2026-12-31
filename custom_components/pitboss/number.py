@@ -27,8 +27,9 @@ from .const import (
     DOMAIN,
     GRILL_CELSIUS_STEP,
     GRILL_FAHRENHEIT_STEP,
+    LOGGER,
     MCU_SETTLE_SECONDS,
-    probe_label,
+    mpc_port_label,
 )
 from .coordinator import PitBossDataUpdateCoordinator
 from .entity import BaseEntity
@@ -94,6 +95,7 @@ class ChamberSetpoint(BaseEntity, NumberEntity):
     _attr_device_class = NumberDeviceClass.TEMPERATURE
     _attr_icon = "mdi:thermometer"
     _attr_entity_registry_enabled_default = False
+    _attr_translation_key = "chamber_setpoint"
 
     def __init__(
         self,
@@ -102,7 +104,6 @@ class ChamberSetpoint(BaseEntity, NumberEntity):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"chamber_setpoint_{entry_unique_id}"
-        self._attr_name = "Chamber setpoint"
 
     @property
     def native_unit_of_measurement(self) -> str:
@@ -161,8 +162,13 @@ class TargetProbeTemperature(BaseEntity, RestoreNumber):
         super().__init__(coordinator, entry_unique_id)
         self.entity_description: PitBossNumberEntityDescription = entity_description
         self._attr_unique_id = f"{entity_description.key}_{entry_unique_id}"
-        label = probe_label(coordinator.has_mpc, entity_description.probe_number)
-        self._attr_name = f"{label} target"
+        probe_number = entity_description.probe_number
+        if coordinator.has_mpc:
+            self._attr_translation_key = "port_probe_target"
+            self._attr_translation_placeholders = {"port": mpc_port_label(probe_number)}
+        else:
+            self._attr_translation_key = "probe_target"
+            self._attr_translation_placeholders = {"probe_number": str(probe_number)}
         self._pending_value: int | None = None
         self._pending_unit: str | None = None
         self._cancel_settle: CALLBACK_TYPE | None = None
@@ -303,6 +309,7 @@ class FanSpeedNumber(BaseEntity, RestoreNumber):
 
     _attr_icon = "mdi:fan"
     _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_translation_key = "fan_speed"
 
     def __init__(
         self,
@@ -311,7 +318,6 @@ class FanSpeedNumber(BaseEntity, RestoreNumber):
     ) -> None:
         super().__init__(coordinator, entry_unique_id)
         self._attr_unique_id = f"fan_speed_{entry_unique_id}"
-        self._attr_name = "Fan speed"
         spec = coordinator.api.spec
         raw_min = spec.fan_mode_min_speed
         raw_max = spec.fan_mode_max_speed
@@ -347,9 +353,17 @@ class FanSpeedNumber(BaseEntity, RestoreNumber):
         try:
             await self.coordinator.api.set_fan_speed(speed)
         except PytbossError as ex:
-            raise HomeAssistantError(f"Could not set fan speed: {ex}") from ex
+            LOGGER.error("Could not set fan speed: %s", ex)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="set_fan_speed_failed",
+            ) from ex
         except TimeoutError as ex:
-            raise HomeAssistantError(f"Could not set fan speed: {ex}") from ex
+            LOGGER.error("Could not set fan speed: %s", ex)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="set_fan_speed_failed",
+            ) from ex
         self._attr_native_value = speed
         self.async_write_ha_state()
 
@@ -367,13 +381,13 @@ TEMP_ALERT_DESCRIPTIONS = (
     TempAlertNumberEntityDescription(
         key="high_temp_alert",
         command="set-high-temp-alert",
-        name="High temperature alert",
+        translation_key="high_temp_alert",
         icon="mdi:thermometer-chevron-up",
     ),
     TempAlertNumberEntityDescription(
         key="low_temp_alert",
         command="set-low-temp-alert",
-        name="Low temperature alert",
+        translation_key="low_temp_alert",
         icon="mdi:thermometer-chevron-down",
     ),
 )
@@ -476,16 +490,27 @@ class TemperatureAlertNumber(BaseEntity, RestoreNumber):
     async def async_set_native_value(self, value: float) -> None:
         """Send the alert threshold to the grill."""
         temp = round(value)
-        label = str(self.entity_description.name).lower()
+        is_high = self.entity_description.key == "high_temp_alert"
+        translation_key = (
+            "set_high_temp_alert_failed" if is_high else "set_low_temp_alert_failed"
+        )
         try:
-            if self.entity_description.key == "high_temp_alert":
+            if is_high:
                 await self.coordinator.api.set_high_temp_alert(temp)
             else:
                 await self.coordinator.api.set_low_temp_alert(temp)
         except PytbossError as ex:
-            raise HomeAssistantError(f"Could not set {label}: {ex}") from ex
+            LOGGER.error("Could not set %s: %s", self.entity_description.key, ex)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=translation_key,
+            ) from ex
         except TimeoutError as ex:
-            raise HomeAssistantError(f"Could not set {label}: {ex}") from ex
+            LOGGER.error("Could not set %s: %s", self.entity_description.key, ex)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=translation_key,
+            ) from ex
         self._value = temp
         self._value_unit = self.coordinator.grill_unit
         self.async_write_ha_state()

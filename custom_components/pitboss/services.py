@@ -45,15 +45,15 @@ CLEAR_NOTIFICATION_SCHEMA = probatio.Schema(
     }
 )
 
-# Conditions that make it unsafe to light the grill. The board would probably
-# refuse or fail, but an error from here tells the user the reason.
+# Conditions that make it unsafe to light the grill. Each value is a
+# translation key under `exceptions` in translations/*.json.
 BLOCKING_ERRORS = {
-    "noPellets": "the hopper reports no pellets",
-    "highTempErr": "the grill reports a high temperature error",
-    "erL": "the grill reports an ignition (ErL) error",
-    "fanErr": "the grill reports a fan error",
-    "motorErr": "the grill reports an auger error",
-    "hotErr": "the grill reports an igniter error",
+    "noPellets": "start_blocked_no_pellets",
+    "highTempErr": "start_blocked_high_temp",
+    "erL": "start_blocked_ignition",
+    "fanErr": "start_blocked_fan",
+    "motorErr": "start_blocked_auger",
+    "hotErr": "start_blocked_igniter",
 }
 
 START_GRILL_SCHEMA = probatio.Schema({probatio.Required(ATTR_DEVICE_ID): cv.string})
@@ -77,7 +77,11 @@ def _coordinator_for_device(
     """
     device = dr.async_get(hass).async_get(device_id)
     if device is None:
-        raise ServiceValidationError(f"Unknown device: {device_id}")
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="unknown_device",
+            translation_placeholders={"device_id": device_id},
+        )
     ours = False
     for entry_id in device.config_entries:
         entry = hass.config_entries.async_get_entry(entry_id)
@@ -93,9 +97,14 @@ def _coordinator_for_device(
         # not say "not a PitBoss grill" here. That message made users look for
         # an error in their automation and not at the grill.
         raise HomeAssistantError(
-            "The grill is not loaded yet; it may be off or still connecting."
+            translation_domain=DOMAIN,
+            translation_key="grill_not_loaded",
         )
-    raise ServiceValidationError(f"Device {device_id} is not a PitBoss grill")
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="not_a_pitboss_grill",
+        translation_placeholders={"device_id": device_id},
+    )
 
 
 async def _async_set_grill_password(hass: HomeAssistant, call: ServiceCall) -> None:
@@ -105,7 +114,8 @@ async def _async_set_grill_password(hass: HomeAssistant, call: ServiceCall) -> N
 
     if not coordinator.api.is_connected():
         raise HomeAssistantError(
-            "The grill is not connected; turn it on and try again."
+            translation_domain=DOMAIN,
+            translation_key="grill_not_connected_turn_on",
         )
 
     try:
@@ -117,11 +127,15 @@ async def _async_set_grill_password(hass: HomeAssistant, call: ServiceCall) -> N
         # correct it.
         entry.async_start_reauth(hass)
         raise HomeAssistantError(
-            "The grill rejected the password Home Assistant holds. "
-            "Enter the current one and try again."
+            translation_domain=DOMAIN,
+            translation_key="password_rejected_reauth",
         ) from ex
     except Exception as ex:
-        raise HomeAssistantError(f"Could not set the grill password: {ex}") from ex
+        LOGGER.error("Could not set the grill password: %s", ex)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="set_grill_password_failed",
+        ) from ex
 
     # Save the new password in the config entry. If we do not, Home Assistant
     # uses the old password after a restart, and the grill rejects all
@@ -138,20 +152,28 @@ async def _async_start_grill(hass: HomeAssistant, call: ServiceCall) -> None:
 
     if not entry.options.get(CONF_ENABLE_REMOTE_START, False):
         raise ServiceValidationError(
-            "Remote start is disabled. Enable it in the integration options "
-            "first, and only if you accept lighting the grill without "
-            "standing next to it."
+            translation_domain=DOMAIN,
+            translation_key="remote_start_disabled",
         )
 
     if not coordinator.api.is_connected():
-        raise HomeAssistantError("The grill is not connected.")
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="grill_not_connected_action",
+        )
 
     data = coordinator.data or {}
     if data.get("moduleIsOn"):
-        raise HomeAssistantError("The grill is already on.")
-    for key, reason in BLOCKING_ERRORS.items():
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="grill_already_on",
+        )
+    for key, translation_key in BLOCKING_ERRORS.items():
         if data.get(key):
-            raise HomeAssistantError(f"Refusing to start: {reason}.")
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=translation_key,
+            )
 
     LOGGER.warning(
         "Lighting the grill remotely. Make sure the lid is open and the burn "
@@ -165,11 +187,15 @@ async def _async_start_grill(hass: HomeAssistant, call: ServiceCall) -> None:
         # the password.
         entry.async_start_reauth(hass)
         raise HomeAssistantError(
-            "The grill rejected the password Home Assistant holds. "
-            "Enter the current one and try again."
+            translation_domain=DOMAIN,
+            translation_key="password_rejected_reauth",
         ) from ex
     except Exception as ex:
-        raise HomeAssistantError(f"Could not start the grill: {ex}") from ex
+        LOGGER.error("Could not start the grill: %s", ex)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="start_grill_failed",
+        ) from ex
     await coordinator.async_request_refresh()
 
 
@@ -179,12 +205,14 @@ async def _async_clear_notification(hass: HomeAssistant, call: ServiceCall) -> N
 
     if "clear-notification" not in coordinator.api.spec.control_board.commands:
         raise ServiceValidationError(
-            "This grill does not support clearing notifications."
+            translation_domain=DOMAIN,
+            translation_key="clear_notification_unsupported",
         )
 
     if not coordinator.api.is_connected():
         raise HomeAssistantError(
-            "The grill is not connected; turn it on and try again."
+            translation_domain=DOMAIN,
+            translation_key="grill_not_connected_turn_on",
         )
 
     mask = NotificationFlag(0)
@@ -196,16 +224,21 @@ async def _async_clear_notification(hass: HomeAssistant, call: ServiceCall) -> N
         await coordinator.api.clear_notification(mask, reset=reset)
     except UnsupportedOperation as ex:
         raise HomeAssistantError(
-            "This grill does not support clearing notifications."
+            translation_domain=DOMAIN,
+            translation_key="clear_notification_unsupported",
         ) from ex
     except Unauthorized as ex:
         entry.async_start_reauth(hass)
         raise HomeAssistantError(
-            "The grill rejected the password Home Assistant holds. "
-            "Enter the current one and try again."
+            translation_domain=DOMAIN,
+            translation_key="password_rejected_reauth",
         ) from ex
     except Exception as ex:
-        raise HomeAssistantError(f"Could not clear notification: {ex}") from ex
+        LOGGER.error("Could not clear notification: %s", ex)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="clear_notification_failed",
+        ) from ex
 
 
 @callback
