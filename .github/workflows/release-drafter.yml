@@ -35,7 +35,7 @@ jobs:
     steps:
       # Runs from the default branch without checking out PR code, so
       # pull_request_target can safely label PRs from forks.
-      - uses: release-drafter/release-drafter/autolabeler@v8.0.0
+      - uses: release-drafter/release-drafter/autolabeler@v8.1.0
 
   list_changes:
     if: github.event_name != 'pull_request_target'
@@ -77,7 +77,7 @@ jobs:
           echo "Drafting as: ${version}"
           echo "version=${version}" >>"${GITHUB_OUTPUT}"
 
-      - uses: release-drafter/release-drafter@v8.0.0
+      - uses: release-drafter/release-drafter@v8.1.0
         id: drafter
         with:
           version: ${{ steps.calver.outputs.version }}
